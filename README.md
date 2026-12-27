@@ -1,102 +1,247 @@
+<div align="center">
+
+<img src="src-tauri/icons/128x128@2x.png" alt="PandaVoice Studio" width="108" />
+
 # PandaVoice Studio
 
-Aplicación de escritorio multiplataforma (**macOS + Windows**) construida con **Rust + Tauri v2 + React** con una interfaz moderna en cinta estilo **Microsoft Office 2010** para transformar cualquier grabación de audio o video en sonido **modo estudio** listo para editar.
+**Transforma cualquier grabación de audio o video en sonido modo estudio — 100% local, privado y en segundos.**
 
-## ¿Qué hace el motor de audio en Rust (`crates/pandavoice-dsp`)?
+[![CI (macOS y Windows)](https://github.com/DfsSpooky/PandaVoice/actions/workflows/ci.yml/badge.svg)](https://github.com/DfsSpooky/PandaVoice/actions/workflows/ci.yml)
+[![Último Release](https://img.shields.io/github/v/release/DfsSpooky/PandaVoice?label=release&color=0ea5e9)](https://github.com/DfsSpooky/PandaVoice/releases/latest)
+[![Descargas](https://img.shields.io/github/downloads/DfsSpooky/PandaVoice/total?label=descargas&color=10b981)](https://github.com/DfsSpooky/PandaVoice/releases)
+![Plataformas](https://img.shields.io/badge/plataformas-macOS%20%7C%20Windows-1f2937)
+![Rust](https://img.shields.io/badge/motor-Rust%20DSP-dea584?logo=rust&logoColor=white)
+![Tauri v2](https://img.shields.io/badge/app-Tauri%20v2-24c8db?logo=tauri&logoColor=white)
+![React 19](https://img.shields.io/badge/UI-React%2019-61dafb?logo=react&logoColor=111827)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-22c55e)](LICENSE)
 
-1. **Decodificación universal + remuestreo a 48 kHz** (estándar de video/cine/podcast).
-   - Audio nativo en Rust (`symphonia`): WAV, MP3, FLAC, OGG, M4A/AAC, ALAC.
-   - Video y códecs extra (vía `ffmpeg` si está instalado): MP4, MOV, MKV, WEBM, M4V, AVI.
-2. **Filtro paso alto (70–90 Hz) y eliminación de DC**: limpia golpes de mesa y retumbes graves.
-3. **Limpieza neuronal anti-ruido (`nnnoiseless` / RNNoise)** con detección de voz (VAD).
-4. **De-reverb espectral (`realfft`)**: reduce el eco/reverberación de cuarto sin artefactos metálicos.
-5. **Recorte opcional de silencios largos** con crossfades suaves (sin clics).
-6. **Soft-Gate guiado por VAD**, **De-Esser dinámico**, **EQ de estudio de 4 bandas** y **Compresor vocal estéreo**.
-7. **Normalización EBU R128 (`ebur128`)** a `-14` / `-16` / `-18 LUFS` y **Limitador Lookahead True-Peak** a `-1.0 dBTP`.
-8. **Exportación directa**: WAV 48 kHz / 24-bit, MP3 320 kbps o video original con audio reemplazado (`-c:v copy`).
+[Descargar](#-descarga-e-instalación) · [Características](#-características-principales) · [Motor DSP](#-motor-de-audio-dsp-8-etapas-a-48-khz) · [Presets](#-estilos-de-estudio-presets) · [CLI](#-uso-por-línea-de-comandos-cli) · [Desarrollo](#-desarrollo-local-y-tests) · [Contribuir](#-contribuir)
 
-## Requisitos
+</div>
 
-- **Rust** (`rustup` / `cargo` stable)
-- **Node.js** 20+ y `npm`
-- **FFmpeg** (opcional, recomendado para videos MP4/MOV y exportación MP3)
-  - macOS: `brew install ffmpeg`
-  - Windows: `winget install Gyan.FFmpeg`
+---
 
-## Uso en desarrollo
+## ✨ ¿Por qué PandaVoice Studio?
+
+- 🔒 **100% privado y offline:** todo el procesamiento se ejecuta en tu propia computadora. Tus audios nunca se suben a la nube.
+- 💸 **Sin suscripciones ni límites de minutos:** procesa grabaciones cortas o podcasts de horas tantas veces como quieras.
+- 🎚️ **Calidad profesional 48 kHz / 24-bit:** motor DSP escrito en **Rust** con limpieza neuronal **RNNoise**, de-reverb espectral, EQ, compresión, normalización **EBU R128** y limitador **True-Peak (`-1.0 dBTP`)**.
+- ⚡ **Multiplataforma y ultraligera:** aplicación de escritorio nativa construida con **Tauri v2** para **macOS (Apple Silicon e Intel)** y **Windows 64-bit**.
+
+---
+
+## 📥 Descarga e instalación
+
+Descarga la versión más reciente desde **[GitHub Releases](https://github.com/DfsSpooky/PandaVoice/releases/latest)**:
+
+| Sistema operativo | Arquitectura | Archivo a descargar |
+| :--- | :--- | :--- |
+| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | `...aarch64.dmg` |
+| **macOS** | Intel (x86_64) | `...x64.dmg` |
+| **Windows** | 64-bit (x64) | `....msi` o `...-setup.exe` |
+
+<details>
+<summary><b>ℹ️ Primer inicio (macOS Gatekeeper / Windows SmartScreen) y FFmpeg opcional</b></summary>
+
+#### Avisos de seguridad al abrir por primera vez
+Al ser un proyecto open source sin certificado comercial de pago, el sistema operativo puede mostrar una advertencia la primera vez:
+- **macOS:** haz clic derecho sobre la app → **Abrir** → confirma **Abrir** (o permite la ejecución en *Ajustes del Sistema → Privacidad y seguridad*).
+- **Windows:** en la ventana de SmartScreen pulsa **Más información** → **Ejecutar de todas formas**.
+
+#### Instalar FFmpeg *(opcional pero recomendado)*
+Sin FFmpeg ya puedes procesar y exportar `WAV`, `MP3`, `FLAC`, `OGG`, etc. Instálalo si quieres **importar/remuxear video** (`MP4`, `MOV`, `MKV`, `WEBM`) o **exportar en MP3 320 kbps**:
 
 ```bash
-npm install
-npm run tauri dev
+# macOS (Homebrew)
+brew install ffmpeg
+
+# Windows (winget)
+winget install Gyan.FFmpeg
 ```
 
-## Compilar instalador local
+</details>
+
+---
+
+## 🚀 Características principales
+
+- **Interfaz en cinta estilo Microsoft Office 2010:** navegación rápida por pestañas (**Inicio**, **Limpieza IA**, **Mastering**, **Exportar**, **Lote**) y menú **Archivo** (Backstage).
+- **Dos temas incluidos:** **Obsidian 2010** (oscuro tipo estudio) y **Silver 2010** (plateado azulado clásico).
+- **SuperTips enriquecidos en español:** pasa el cursor sobre cualquier botón o control para ver qué hace y cuándo usarlo.
+- **Comparador A/B en vivo con forma de onda:** escucha **Original (A)** vs **Estudio (B)** al instante, con transición suave sin clics y medidores integrados de `LUFS` y `dBTP`.
+- **Procesamiento por lotes (Batch):** mejora varios archivos seguidos con un solo clic y guárdalos en una carpeta de salida.
+- **Drag & Drop nativo:** arrastra audios o videos directamente a la ventana; en videos puedes reemplazar solo el audio sin re-renderizar (`-c:v copy`).
+- **Control fino en tiempo real:** intensidad global, anti-ruido IA, de-reverb, recorte de silencios largos, de-esser, calidez, claridad y volumen objetivo (`-14` / `-16` / `-18 LUFS`).
+
+---
+
+## 🧠 Motor de audio DSP (8 etapas a 48 kHz)
+
+El crate [`crates/pandavoice-dsp`](crates/pandavoice-dsp) ejecuta una cadena determinista de 8 etapas a **48 kHz**:
+
+```mermaid
+flowchart LR
+  A["1. Decodificación y Remuestreo (48 kHz)"] --> B["2. DC Block + Paso Alto (70-90 Hz)"]
+  B --> C["3. Anti-Ruido IA RNNoise + VAD"]
+  C --> D["4. De-Reverb Espectral (realfft)"]
+  D --> E["5. Recorte de Silencios (opcional)"]
+  E --> F["6. Soft-Gate + De-Esser + EQ 4 bandas + Compresor"]
+  F --> G["7. Normalización EBU R128 (LUFS)"]
+  G --> H["8. Limitador Lookahead (-1.0 dBTP)"]
+```
+
+1. **Decodificación y remuestreo a 48 kHz:** lectura nativa con `symphonia` (y `ffmpeg` para video/códecs extra) más remuestreo limpio al estándar de cine, video y podcast.
+2. **Eliminación de DC y filtro paso alto (70–90 Hz):** remueve golpes de mesa y retumbes subgraves.
+3. **Limpieza neuronal anti-ruido (`nnnoiseless` / RNNoise):** suprime ventiladores, aire acondicionado, calle y estática extrayendo detección de actividad de voz (**VAD**).
+4. **De-reverb espectral (`realfft`):** atenúa eco y reverberación de cuartos sin artefactos metálicos.
+5. **Recorte opcional de silencios largos:** acorta pausas mayores a `650 ms` hasta `~220 ms` guiado por VAD con *crossfades* suaves.
+6. **Cadena vocal de estudio:** **Soft-Gate** guiado por VAD, **De-Esser** dinámico, **EQ de 4 bandas** (calidez, limpieza de *mud*, presencia y aire) y **Compresor vocal**.
+7. **Normalización EBU R128 (`ebur128`):** ajusta el volumen integrado al objetivo elegido (`-14`, `-16` o `-18 LUFS`).
+8. **Limitador Lookahead True-Peak:** protege contra saturación manteniendo el pico real en `≤ -1.0 dBTP`.
+
+---
+
+## 🎛️ Estilos de estudio (Presets)
+
+| Preset | ID (CLI) | Objetivo | Paso alto | Compresión | Silencios | Ideal para |
+| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| **Podcast Cálido** | `podcast-warm` | `-16 LUFS` | `75 Hz` | `3.2:1` | No | Entrevistas, charlas y voice-overs largos |
+| **YouTube / Reels** | `youtube-crisp` | `-14 LUFS` | `90 Hz` | `3.8:1` | Sí | YouTube, Reels, TikTok y tutoriales dinámicos |
+| **Broadcast Radio** | `broadcast-radio` | `-14 LUFS` | `70 Hz` | `4.8:1` | No | Locuciones comerciales y presencia fuerte |
+| **Voz Natural** | `natural-clean` | `-16 LUFS` | `80 Hz` | `2.2:1` | No | Micrófonos buenos que solo necesitan limpieza |
+
+---
+
+## 📂 Formatos soportados
+
+| Tipo | Formatos | Requisito |
+| :--- | :--- | :--- |
+| **Entrada — Audio** | `WAV`, `MP3`, `M4A` / `AAC`, `FLAC`, `OGG`, `AIFF`, `OPUS` | Nativo en Rust (`symphonia`) |
+| **Entrada — Video** | `MP4`, `MOV`, `MKV`, `WEBM`, `M4V`, `AVI` | Requiere `ffmpeg` |
+| **Salida — Estudio** | `WAV` 48 kHz / 24-bit | Nativo en Rust (`hound`) |
+| **Salida — Comprimida** | `MP3` 320 kbps | Requiere `ffmpeg` |
+| **Salida — Video remux** | Mantiene video original intacto (`-c:v copy`) + audio mejorado | Requiere `ffmpeg` |
+
+---
+
+## 💻 Uso por línea de comandos (CLI)
+
+Además de la app de escritorio, puedes procesar audio directamente desde la terminal con `pandavoice-cli`:
 
 ```bash
-# macOS (.dmg / .app) o Windows (.msi / .exe) según tu sistema actual
-npm run tauri build
+cargo run --release --bin pandavoice-cli -- entrada.wav salida_estudio.wav --preset podcast-warm
+```
+
+Opciones disponibles:
+- `--preset <id>`: `podcast-warm` *(por defecto)*, `youtube-crisp`, `broadcast-radio` o `natural-clean`.
+- `--trim`: activa el recorte automático de silencios largos (`> 650 ms`).
+
+Ejemplo para YouTube recortando pausas:
+
+```bash
+cargo run --release --bin pandavoice-cli -- grabacion.m4a voz_youtube.wav --preset youtube-crisp --trim
 ```
 
 ---
 
-## Subir a GitHub, manejar versiones y compilar para Mac y Windows
+## 🗂️ Estructura del proyecto
 
-### 1. Subir el proyecto a GitHub por primera vez
-
-Crea un repositorio nuevo vacío en GitHub (por ejemplo `PandaVOice`) y ejecuta en esta carpeta:
-
-```bash
-git init
-git add .
-git commit -m "feat: primera versión de PandaVoice Studio v0.1.0"
-git branch -M main
-git remote add origin https://github.com/TU-USUARIO/PandaVOice.git
-git push -u origin main
+```text
+PandaVoice/
+├── crates/
+│   └── pandavoice-dsp/     # Motor de audio en Rust (DSP, RNNoise, EBU R128, I/O) + CLI
+├── src/                    # Interfaz React 19 + TypeScript (Cinta Office 2010, A/B, Lote)
+├── src-tauri/              # Integración Tauri v2, comandos IPC, iconos y configuración
+├── scripts/
+│   └── bump-version.mjs    # Sincroniza versión en package.json, Cargo.toml, tauri.conf.json y CHANGELOG
+└── .github/
+    ├── ISSUE_TEMPLATE/     # Plantillas para reportes de errores y sugerencias
+    └── workflows/          # CI, Releases (macOS + Windows) y bump de versión en 1 clic
 ```
 
-A partir de ese momento, cada vez que hagas `git push` a `main`, el pipeline **[CI (macOS y Windows)](.github/workflows/ci.yml)** compilará y correrá los tests automáticamente en Mac y Windows para asegurarse de que nada se rompió.
+---
 
-### 2. ¿Cómo funcionan las versiones? (Guía rápida)
+## 🛠️ Desarrollo local y tests
 
-Las versiones usan 3 números: **`MAYOR.MENOR.PARCHE`** (por ejemplo `0.1.0`):
-- **`patch`** (`0.1.0 → 0.1.1`): arreglaste un error o hiciste un ajuste pequeño.
-- **`minor`** (`0.1.0 → 0.2.0`): agregaste una función nueva (un preset nuevo, un botón, un efecto).
-- **`major`** (`0.1.0 → 1.0.0`): gran lanzamiento estable o cambio enorme.
+### Requisitos
+- **Rust** (`rustup` / `cargo` stable)
+- **Node.js** 20+ y `npm`
+- **FFmpeg** *(opcional, recomendado para video y MP3)*
 
-El script [`scripts/bump-version.mjs`](scripts/bump-version.mjs) mantiene sincronizada **la misma versión** en `package.json`, `package-lock.json`, `Cargo.toml`, `src-tauri/tauri.conf.json` y `CHANGELOG.md` (los instaladores `.msi` de Windows exigen formato `X.Y.Z`).
+### Comandos principales
 
-### 3. Compilar instaladores de Mac y Windows automáticamente
-
-#### Forma 1 — La más fácil (1 clic desde GitHub)
-1. Ve a tu repositorio en GitHub → pestaña **Actions**.
-2. A la izquierda elige **Nueva Versión y Release**.
-3. Pulsa **Run workflow**.
-4. Elige `patch`, `minor` o `major` (o escribe una versión exacta como `1.0.0`) y pulsa **Run workflow**.
-5. GitHub actualizará los archivos de versión, creará el tag `vX.Y.Z`, y compilará automáticamente los 3 instaladores:
-   - **macOS Apple Silicon (M1–M4)** → archivo `...aarch64.dmg`
-   - **macOS Intel** → archivo `...x64.dmg`
-   - **Windows 64-bit** → archivo `....msi` o `...-setup.exe`
-6. Cuando termine, ve a **Releases** en GitHub, revisa el borrador y pulsa **Publish release** para compartirlos.
-
-> **Importante:** En GitHub → **Settings → Actions → General → Workflow permissions**, asegúrate de tener marcada la opción **"Read and write permissions"** para que el workflow pueda guardar el commit de versión, el tag y subir los instaladores al Release.
-
-#### Forma 2 — Desde tu terminal
 ```bash
-# Verifica que todos los archivos tengan la misma versión
+# Clonar el repositorio
+git clone https://github.com/DfsSpooky/PandaVoice.git
+cd PandaVoice
+
+# Instalar dependencias de frontend
+npm install
+
+# Iniciar en modo desarrollo (Tauri + Vite)
+npm run tauri dev
+
+# Compilar instalador nativo para tu sistema operativo actual
+npm run tauri build
+
+# Ejecutar los tests del workspace en Rust
+cargo test --workspace
+
+# Verificar compilación de frontend y sincronización de versiones
 npm run version:check
+npm run build
+```
 
-# Sube la versión automáticamente (patch, minor o major)
-npm run version:patch
+---
 
-# Guarda el commit, crea el tag y súbelo (esto dispara el build de Mac + Windows)
+## 📦 Guía de releases y versionado (Mantenedores)
+
+<details>
+<summary><b>Ver cómo funcionan las versiones y los instaladores automáticos en GitHub Actions</b></summary>
+
+Las versiones siguen versionado semántico estricto **`MAYOR.MENOR.PARCHE`** (requerido por los instaladores `.msi` de Windows):
+- **`patch`** (`0.1.0 → 0.1.1`): corrección de errores o ajustes pequeños.
+- **`minor`** (`0.1.0 → 0.2.0`): nuevas funciones compatibles (presets, efectos, UI).
+- **`major`** (`0.1.0 → 1.0.0`): gran lanzamiento estable o cambio mayor.
+
+El script [`scripts/bump-version.mjs`](scripts/bump-version.mjs) mantiene sincronizada la versión en `package.json`, `package-lock.json`, `Cargo.toml`, `src-tauri/tauri.conf.json` y `CHANGELOG.md`.
+
+### Workflows incluidos
+- **[`.github/workflows/ci.yml`](.github/workflows/ci.yml):** verifica build y tests en `macos-latest` y `windows-latest` en cada push/PR a `main`.
+- **[`.github/workflows/release.yml`](.github/workflows/release.yml):** compila y sube a GitHub Releases los 3 instaladores (**macOS Apple Silicon**, **macOS Intel** y **Windows 64-bit**).
+- **[`.github/workflows/bump-version.yml`](.github/workflows/bump-version.yml):** incrementa versión, actualiza `CHANGELOG.md`, crea el tag `vX.Y.Z` y dispara el release automáticamente.
+
+### Forma 1 — Desde GitHub (1 clic)
+1. Ve a **Settings → Actions → General → Workflow permissions** y activa **Read and write permissions** (solo una vez).
+2. Ve a la pestaña **Actions** → **Nueva Versión y Release** → **Run workflow**.
+3. Elige `patch`, `minor` o `major` (o escribe una versión exacta en `custom_version`, por ejemplo `0.1.0` o `1.0.0`).
+4. Cuando termine, abre **Releases**, revisa el borrador generado y pulsa **Publish release**.
+
+### Forma 2 — Desde terminal
+```bash
+npm run version:check
+npm run version:patch   # o minor / major
+
 git add -A
 git commit -m "chore(release): v0.1.1"
 git tag -a v0.1.1 -m "PandaVoice Studio v0.1.1"
 git push && git push --tags
 ```
 
-## CLI de prueba rápida
+</details>
 
-```bash
-cargo run --release --bin pandavoice-cli -- entrada.wav salida_estudio.wav --preset podcast-warm
-```
+---
+
+## 🤝 Contribuir
+
+¡Las contribuciones, ideas de nuevos presets y reportes de errores son bienvenidos!
+
+- Consulta la guía en **[CONTRIBUTING.md](CONTRIBUTING.md)**.
+- Revisa el historial de cambios en **[CHANGELOG.md](CHANGELOG.md)**.
+- Reporta errores o propón mejoras en **[GitHub Issues](https://github.com/DfsSpooky/PandaVoice/issues)**.
+
+---
+
+## 📄 Licencia
+
+Distribuido bajo la licencia **[MIT](LICENSE)**.
