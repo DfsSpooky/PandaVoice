@@ -1,0 +1,21 @@
+[package]
+name = "pandavoice"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "PandaVoice Studio — mejora de audio a modo estudio en Rust"
+
+[lib]
+name = "pandavoice_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+pandavoice-dsp = { path = "../crates/pandavoice-dsp" }

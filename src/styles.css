@@ -1,0 +1,1955 @@
+/* =========================================================
+   PandaVoice Studio — Modern Microsoft Office 2010 Ribbon UI
+   Themes: Obsidian 2010 (default dark) & Silver 2010 (classic light)
+   ========================================================= */
+
+:root,
+[data-theme="obsidian"] {
+  color-scheme: dark;
+  --accent-color: #10b981;
+  --accent-bright: #34d399;
+  --accent-deep: #047857;
+  --accent-soft: rgba(16, 185, 129, 0.16);
+  --accent-border: rgba(52, 211, 153, 0.42);
+  --accent-text: #031a12;
+  --focus-ring: #34d399;
+
+  --titlebar-bg: linear-gradient(180deg, #1b2230 0%, #121722 100%);
+  --tabbar-bg: linear-gradient(180deg, #171d29 0%, #111620 100%);
+  --ribbon-bg: linear-gradient(180deg, #1e2533 0%, #161c28 52%, #131823 100%);
+  --ribbon-border: #2a3447;
+  --ribbon-inner-hi: rgba(255, 255, 255, 0.05);
+  --ribbon-sep: rgba(148, 163, 184, 0.22);
+  --ribbon-btn-hover: linear-gradient(180deg, rgba(52, 211, 153, 0.20), rgba(16, 185, 129, 0.10));
+  --ribbon-btn-active: linear-gradient(180deg, rgba(16, 185, 129, 0.28), rgba(5, 150, 105, 0.18));
+  --ribbon-btn-border: rgba(52, 211, 153, 0.48);
+
+  --workspace-bg: radial-gradient(ellipse 75% 45% at 50% 0%, rgba(16, 185, 129, 0.07), transparent 65%), #0c0f16;
+  --sheet-bg: #141923;
+  --sheet-elevated: #1a2130;
+  --sheet-inset: #0e121a;
+  --sheet-border: #263044;
+  --sheet-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+
+  --gallery-bg: #0f131b;
+  --gallery-border: #2c374c;
+  --tile-bg: linear-gradient(180deg, #1b2231 0%, #151b27 100%);
+  --tile-hover: linear-gradient(180deg, #242e42 0%, #1b2231 100%);
+
+  --statusbar-bg: linear-gradient(180deg, #131924 0%, #0e121a 100%);
+  --statusbar-border: #242e40;
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #9fb0c7;
+  --text-muted: #6c7d96;
+  --text-on-accent: #031c13;
+
+  --amber: #f59e0b;
+  --danger: #f87171;
+  --danger-dim: rgba(248, 113, 113, 0.14);
+
+  --scrollbar-track: #0e121a;
+  --scrollbar-thumb: #334155;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  accent-color: var(--accent-color);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+[data-theme="silver"] {
+  color-scheme: light;
+  --accent-color: #059669;
+  --accent-bright: #047857;
+  --accent-deep: #065f46;
+  --accent-soft: rgba(5, 150, 105, 0.13);
+  --accent-border: rgba(5, 150, 105, 0.45);
+  --accent-text: #ffffff;
+  --focus-ring: #047857;
+
+  --titlebar-bg: linear-gradient(180deg, #eef2f7 0%, #dde5f0 100%);
+  --tabbar-bg: linear-gradient(180deg, #e5ebf4 0%, #d7e0ec 100%);
+  --ribbon-bg: linear-gradient(180deg, #f9fbfd 0%, #eef2f8 48%, #e2e8f2 100%);
+  --ribbon-border: #b8c4d6;
+  --ribbon-inner-hi: rgba(255, 255, 255, 0.85);
+  --ribbon-sep: rgba(71, 85, 105, 0.24);
+  --ribbon-btn-hover: linear-gradient(180deg, #e6f7f0 0%, #c8eedd 100%);
+  --ribbon-btn-active: linear-gradient(180deg, #d1f2e4 0%, #a9e5cb 100%);
+  --ribbon-btn-border: #059669;
+
+  --workspace-bg: linear-gradient(180deg, #c9d3e2 0%, #bfcbdc 100%);
+  --sheet-bg: #ffffff;
+  --sheet-elevated: #f4f7fb;
+  --sheet-inset: #eef2f7;
+  --sheet-border: #b7c3d4;
+  --sheet-shadow: 0 8px 26px rgba(15, 23, 42, 0.14), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+
+  --gallery-bg: #ffffff;
+  --gallery-border: #b3c0d4;
+  --tile-bg: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+  --tile-hover: linear-gradient(180deg, #eefaf4 0%, #dff5eb 100%);
+
+  --statusbar-bg: linear-gradient(180deg, #e7edf5 0%, #d9e2ee 100%);
+  --statusbar-border: #b3c0d4;
+
+  --text-primary: #152033;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --text-on-accent: #ffffff;
+
+  --amber: #b45309;
+  --danger: #b91c1c;
+  --danger-dim: rgba(220, 38, 38, 0.10);
+
+  --scrollbar-track: #e2e8f0;
+  --scrollbar-thumb: #94a3b8;
+
+  accent-color: var(--accent-color);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 5px;
+  }
+  *::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  background: var(--workspace-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.spin {
+  animation: pv-spin 900ms linear infinite;
+}
+
+@keyframes pv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
+/* =========================================================
+   App Shell (Ribbon + Stage + Status Bar)
+   ========================================================= */
+.office-shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--workspace-bg);
+}
+
+/* =========================================================
+   1. Quick Access Toolbar & Title Bar
+   ========================================================= */
+.ribbon-shell {
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--ribbon-border);
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.18);
+  z-index: 30;
+  user-select: none;
+}
+
+.ribbon-titlebar {
+  height: 36px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  background: var(--titlebar-bg);
+  border-bottom: 1px solid var(--ribbon-border);
+}
+
+.qat {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.qat-brand {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  margin-right: 6px;
+  background: linear-gradient(135deg, #10b981, #047857);
+  color: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+.qat-btn {
+  min-width: 26px;
+  min-height: 26px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .qat-btn:hover:not(:disabled) {
+    background: var(--ribbon-btn-hover);
+    border-color: var(--accent-border);
+    color: var(--text-primary);
+  }
+}
+
+.qat-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.qat-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--ribbon-sep);
+  margin: 0 4px;
+}
+
+.ribbon-window-title {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ribbon-title-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mini-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--ribbon-border);
+  background: var(--sheet-inset);
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.7);
+}
+
+.status-dot.warn {
+  background: var(--amber);
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.7);
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--ribbon-border);
+  background: var(--sheet-elevated);
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .theme-toggle:hover {
+    border-color: var(--accent-border);
+    background: var(--ribbon-btn-hover);
+  }
+}
+
+/* =========================================================
+   2. Office 2010 Ribbon Tab Strip
+   ========================================================= */
+.ribbon-tabbar {
+  height: 31px;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 0 10px;
+  background: var(--tabbar-bg);
+}
+
+.file-tab-btn {
+  height: 27px;
+  padding: 0 18px;
+  margin-right: 4px;
+  border-radius: 5px 5px 0 0;
+  border: 1px solid #047857;
+  border-bottom: 0;
+  background: linear-gradient(180deg, #10b981 0%, #059669 55%, #047857 100%);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.3) inset;
+}
+
+@media (hover: hover) {
+  .file-tab-btn:hover {
+    background: linear-gradient(180deg, #34d399 0%, #10b981 55%, #059669 100%);
+  }
+}
+
+.file-tab-btn.open {
+  background: linear-gradient(180deg, #059669 0%, #065f46 100%);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28) inset;
+}
+
+.ribbon-tablist {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ribbon-tablist::-webkit-scrollbar {
+  display: none;
+}
+
+.ribbon-tab {
+  position: relative;
+  flex: none;
+  height: 27px;
+  padding: 0 15px;
+  border-radius: 5px 5px 0 0;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .ribbon-tab:hover:not([aria-selected="true"]) {
+    color: var(--text-primary);
+    background: var(--ribbon-btn-hover);
+    border-color: var(--ribbon-border);
+  }
+}
+
+.ribbon-tab[aria-selected="true"] {
+  color: var(--text-primary);
+  background: var(--ribbon-bg);
+  border-color: var(--ribbon-border);
+  z-index: 2;
+  margin-bottom: -1px;
+  padding-bottom: 1px;
+}
+
+/* Shape indicator (WCAG 1.4.1) on active tab */
+.ribbon-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0 6px auto;
+  border-top: 2.5px solid var(--accent-color);
+  border-radius: 2px;
+}
+
+.ribbon-collapse-btn {
+  width: 26px;
+  height: 26px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  margin-bottom: 2px;
+}
+
+@media (hover: hover) {
+  .ribbon-collapse-btn:hover {
+    background: var(--ribbon-btn-hover);
+    border-color: var(--accent-border);
+    color: var(--text-primary);
+  }
+}
+
+/* =========================================================
+   3. Ribbon Command Surface & Groups
+   ========================================================= */
+.ribbon-surface {
+  background: var(--ribbon-bg);
+  border-top: 1px solid var(--ribbon-border);
+  box-shadow: 0 1px 0 var(--ribbon-inner-hi) inset;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.ribbon-panel-slot[hidden] {
+  display: none;
+}
+
+.ribbon-toolbar {
+  display: flex;
+  align-items: stretch;
+  min-height: 108px;
+  padding: 7px 10px 4px;
+  gap: 6px;
+  width: max-content;
+  min-width: 100%;
+}
+
+.ribbon-group {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0 6px;
+}
+
+.ribbon-group-grow {
+  flex: 1;
+}
+
+.ribbon-group-body {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  padding-bottom: 4px;
+}
+
+.ribbon-group-label {
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: var(--text-muted);
+  padding-top: 2px;
+  border-top: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.ribbon-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 4px 2px 6px;
+  border-left: 1px solid var(--ribbon-sep);
+}
+
+/* Large Office 2010 Ribbon Buttons */
+.rb-large {
+  min-width: 68px;
+  height: 76px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .rb-large:hover:not(:disabled) {
+    background: var(--ribbon-btn-hover);
+    border-color: var(--ribbon-btn-border);
+    box-shadow: 0 1px 0 var(--ribbon-inner-hi) inset;
+  }
+}
+
+.rb-large:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.rb-large.rb-primary {
+  background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+  border-color: #047857;
+  color: #ffffff;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.28) inset, 0 3px 10px rgba(16, 185, 129, 0.28);
+}
+
+@media (hover: hover) {
+  .rb-large.rb-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
+    border-color: #059669;
+  }
+}
+
+.rb-large.rb-toggle-active,
+.rb-large[aria-pressed="true"] {
+  background: var(--ribbon-btn-active);
+  border-color: var(--ribbon-btn-border);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16) inset;
+}
+
+.rb-icon-accent {
+  color: var(--accent-bright);
+}
+
+.rb-sub {
+  font-size: 10px;
+  font-weight: 500;
+  opacity: 0.78;
+}
+
+.rb-truncate {
+  max-width: 82px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Stacked compact ribbon buttons */
+.rb-stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  min-width: 88px;
+}
+
+.rb-stack-wide {
+  min-width: 196px;
+}
+
+.rb-stack-xl {
+  min-width: 230px;
+}
+
+.rb-small {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .rb-small:hover:not(:disabled) {
+    background: var(--ribbon-btn-hover);
+    border-color: var(--ribbon-btn-border);
+  }
+}
+
+/* Office 2010 Styles Gallery */
+.styles-gallery {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 6px;
+  background: var(--gallery-bg);
+  border: 1px solid var(--gallery-border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14) inset;
+}
+
+.style-tile {
+  width: 112px;
+  height: 66px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--gallery-border);
+  background: var(--tile-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  text-align: center;
+}
+
+@media (hover: hover) {
+  .style-tile:hover {
+    background: var(--tile-hover);
+    border-color: var(--accent-border);
+  }
+}
+
+.style-tile.selected {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+  background: var(--ribbon-btn-active);
+}
+
+.style-tile-preview {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--text-primary);
+}
+
+.style-tile-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.style-tile-badge {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--accent-bright);
+}
+
+/* Inline Ribbon Sliders & Pills */
+.rb-mini-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rb-mini-slider-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+}
+
+.rb-mini-slider-top label {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.rb-mini-slider-top span {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.rb-mini-slider input[type="range"] {
+  width: 100%;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--accent-color);
+}
+
+.rb-mini-pills {
+  display: flex;
+  gap: 4px;
+}
+
+.rb-pill {
+  flex: 1;
+  padding: 4px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--ribbon-border);
+  background: var(--sheet-inset);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rb-pill.active,
+.rb-pill[aria-pressed="true"] {
+  background: var(--ribbon-btn-active);
+  border-color: var(--accent-color);
+  color: var(--text-primary);
+}
+
+.rb-switch-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 215px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--ribbon-border);
+  background: var(--sheet-inset);
+  cursor: pointer;
+}
+
+.rb-switch-card strong {
+  display: block;
+  font-size: 12px;
+}
+
+.rb-switch-card small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+input[type="checkbox"][switch] {
+  accent-color: var(--accent-color);
+  margin: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+input[type="checkbox"][switch]:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+
+.rb-info-card {
+  min-width: 240px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--ribbon-border);
+  background: var(--sheet-inset);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rb-info-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+
+.rb-info-card small {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+@supports not (accent-color: auto) {
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(
+      to right,
+      var(--accent-color) var(--progress, 50%),
+      var(--ribbon-border) var(--progress, 50%)
+    );
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent-bright);
+    margin-top: -4px;
+  }
+}
+
+/* =========================================================
+   4. Central Document Stage
+   ========================================================= */
+.workspace-stage {
+  position: relative;
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.stage-inner {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 24px 28px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.document-sheet {
+  background: var(--sheet-bg);
+  border: 1px solid var(--sheet-border);
+  border-radius: 10px;
+  padding: 22px 24px;
+  box-shadow: var(--sheet-shadow);
+}
+
+.studio-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 6px;
+  border: 1px solid var(--sheet-border);
+  background: var(--sheet-elevated);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 13px;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    background: var(--ribbon-btn-hover);
+    border-color: var(--accent-border);
+  }
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+  border-color: #047857;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 4px 14px rgba(16, 185, 129, 0.25);
+}
+
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
+    border-color: #059669;
+  }
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+/* Banners */
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  border: 1px solid var(--sheet-border);
+}
+
+.banner.error {
+  background: var(--danger-dim);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: var(--danger);
+}
+
+.banner.success {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--text-primary);
+}
+
+.progress-banner {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--sheet-bg);
+  border: 1px solid var(--accent-border);
+  box-shadow: var(--sheet-shadow);
+}
+
+.progress-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.progress-track {
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--sheet-inset);
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #059669, #34d399);
+  transition: width 160ms ease;
+}
+
+/* DropZone */
+.dropzone {
+  flex: 1;
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 14px;
+  border: 2px dashed var(--sheet-border);
+}
+
+.dropzone.dragging {
+  border-color: var(--accent-color);
+  background: var(--ribbon-btn-hover);
+}
+
+.dropzone-icon {
+  width: 68px;
+  height: 68px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  border: 1px solid var(--accent-border);
+}
+
+.dropzone h2 {
+  margin: 0;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+
+.dropzone p {
+  margin: 0;
+  max-width: 510px;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.dropzone-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.format-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.chip {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: var(--sheet-inset);
+  border: 1px solid var(--sheet-border);
+  color: var(--text-secondary);
+}
+
+/* Active File Header */
+.file-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.file-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.file-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-bright);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.file-name {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 520px;
+}
+
+.file-specs {
+  margin: 2px 0 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.ready-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-bright);
+}
+
+/* Waveform A/B Player inside Sheet */
+.panel.waveform-card {
+  background: var(--sheet-inset);
+  border: 1px solid var(--sheet-border);
+  border-radius: 9px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.waveform-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ab-switch {
+  display: inline-flex;
+  padding: 3px;
+  background: var(--sheet-bg);
+  border: 1px solid var(--sheet-border);
+  border-radius: 8px;
+  gap: 4px;
+}
+
+.ab-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 6px 13px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ab-btn.active-a {
+  background: var(--sheet-elevated);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+.ab-btn.active-b {
+  background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+}
+
+.ab-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.waveform-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 168px;
+  border-radius: 7px;
+  background: var(--sheet-bg);
+  border: 1px solid var(--sheet-border);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.waveform-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.transport-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.transport-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.play-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid #047857;
+  background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.play-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.time-readout {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-readout span {
+  color: var(--text-muted);
+}
+
+.shortcut-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--sheet-border);
+  background: var(--sheet-bg);
+  color: var(--text-secondary);
+}
+
+/* Telemetry Strip */
+.telemetry-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 820px) {
+  .telemetry-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.meter-box {
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--sheet-border);
+  background: var(--sheet-inset);
+}
+
+.meter-box.studio {
+  border-color: var(--accent-border);
+  background: linear-gradient(180deg, var(--accent-soft), var(--sheet-inset));
+}
+
+.meter-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.meter-box.studio .meter-title {
+  color: var(--accent-bright);
+}
+
+.meter-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.meter-metrics div span {
+  display: block;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.meter-metrics div strong {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.quick-export-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid var(--sheet-border);
+}
+
+.quick-export-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.quick-export-label strong {
+  font-family: var(--font-mono);
+  color: var(--accent-bright);
+}
+
+/* Batch List */
+.batch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.empty-batch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 42px 20px;
+  border-radius: 8px;
+  border: 1px dashed var(--sheet-border);
+  background: var(--sheet-inset);
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-align: center;
+}
+
+.batch-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--sheet-border);
+  background: var(--sheet-inset);
+  font-size: 13px;
+}
+
+.batch-item-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.batch-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.batch-status.ok {
+  color: var(--accent-bright);
+}
+
+.batch-status.err {
+  color: var(--danger);
+}
+
+/* =========================================================
+   5. Office 2010 Backstage Overlay (Archivo)
+   ========================================================= */
+.backstage-overlay {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  min-height: 0;
+  background: var(--sheet-bg);
+}
+
+.backstage-rail {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 0;
+  background: linear-gradient(180deg, #065f46 0%, #064e3b 100%);
+  color: #ecfdf5;
+}
+
+.backstage-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 18px;
+  border: 0;
+  background: transparent;
+  color: #ecfdf5;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .backstage-nav-item:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.14);
+  }
+}
+
+.backstage-nav-item:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.backstage-nav-item.back {
+  font-weight: 700;
+}
+
+.backstage-rail-sep {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.18);
+  margin: 8px 16px;
+}
+
+.backstage-content {
+  padding: 28px 34px;
+  overflow-y: auto;
+  background: var(--sheet-bg);
+}
+
+.backstage-header h2 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+
+.backstage-header p {
+  margin: 4px 0 20px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.backstage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 820px) {
+  .backstage-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.backstage-card {
+  padding: 18px;
+  border-radius: 9px;
+  border: 1px solid var(--sheet-border);
+  background: var(--sheet-inset);
+}
+
+.backstage-card h3 {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.backstage-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 7px 12px;
+  font-size: 12.5px;
+}
+
+.backstage-dl dt {
+  color: var(--text-muted);
+}
+
+.backstage-dl dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.mono-path {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  word-break: break-all;
+}
+
+.backstage-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 12.5px;
+}
+
+.backstage-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.backstage-muted {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.backstage-export-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* =========================================================
+   6. Classic Office 2010 Bottom Status Bar
+   ========================================================= */
+.office-statusbar {
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--statusbar-bg);
+  border-top: 1px solid var(--statusbar-border);
+  font-size: 11px;
+  color: var(--text-secondary);
+  user-select: none;
+}
+
+.sb-left,
+.sb-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sb-item {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sb-strong {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.sb-sep {
+  width: 1px;
+  height: 12px;
+  background: var(--ribbon-sep);
+  flex-shrink: 0;
+}
+
+/* =========================================================
+   7. Office 2010 SuperTips (Rich ScreenTips) & UX Polish
+   ========================================================= */
+.supertip-trigger {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.supertip-trigger.supertip-block {
+  display: flex;
+  width: 100%;
+}
+
+.supertip-trigger.supertip-block > button {
+  width: 100%;
+}
+
+.supertip {
+  position: fixed;
+  z-index: 9999;
+  width: max-content;
+  max-width: 280px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--ribbon-border);
+  background: var(--sheet-bg);
+  color: var(--text-primary);
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.34),
+    0 1px 0 var(--ribbon-inner-hi) inset;
+  pointer-events: none;
+  font-size: 12px;
+  line-height: 1.42;
+}
+
+[data-theme="silver"] .supertip {
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5fb 100%);
+  border-color: #9aa9c0;
+  box-shadow:
+    0 12px 26px rgba(15, 23, 42, 0.18),
+    0 1px 0 #ffffff inset;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .supertip {
+    animation: st-fade-in 130ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+@keyframes st-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.supertip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.supertip-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.supertip-kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--sheet-inset);
+  border: 1px solid var(--ribbon-border);
+  color: var(--accent-bright);
+  flex-shrink: 0;
+}
+
+.supertip-desc {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.supertip-footer {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--sheet-border);
+  font-size: 11px;
+  color: var(--accent-bright);
+}
+
+.supertip-footer svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Preset Gallery semantic icons */
+.style-tile-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  margin-bottom: 1px;
+}
+
+.style-tile.selected .style-tile-icon {
+  background: var(--accent-color);
+  color: #ffffff;
+}
+
+/* Dirty indicator dot on Enhance/Reprocess button */
+.rb-large.has-dirty {
+  position: relative;
+}
+
+.dirty-dot {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fbbf24;
+  box-shadow: 0 0 0 2px #065f46, 0 0 10px rgba(251, 191, 36, 0.8);
+}
+
+.qat-btn.qat-dirty {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dirty-dot,
+  .live-dot {
+    animation: pv-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes pv-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.65;
+    transform: scale(0.88);
+  }
+}
+
+/* Live playing indicator dot */
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.85);
+}
+
+.live-dot-neutral {
+  background: var(--accent-bright);
+  box-shadow: 0 0 6px rgba(52, 211, 153, 0.8);
+}
+
+/* Interactive hover timestamp pill inside waveform */
+.waveform-hover-pill {
+  position: absolute;
+  top: 8px;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--sheet-elevated);
+  border: 1px solid var(--ribbon-border);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  pointer-events: none;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+}
+
+/* 3-Step Workflow Stepper */
+.workflow-stepper {
+  list-style: none;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--sheet-border);
+  background: var(--sheet-inset);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.workflow-stepper li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.workflow-stepper li.current {
+  color: var(--text-primary);
+}
+
+.workflow-stepper li.done {
+  color: var(--accent-bright);
+}
+
+.ws-badge {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid var(--sheet-border);
+  background: var(--sheet-bg);
+}
+
+.workflow-stepper li.current .ws-badge {
+  border-color: var(--accent-color);
+  color: var(--accent-bright);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.workflow-stepper li.done .ws-badge {
+  border-color: var(--accent-color);
+  background: var(--accent-color);
+  color: #ffffff;
+}
+
+/* Dirty-settings callout bar */
+.dirty-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  color: var(--text-primary);
+  font-size: 12.5px;
+}
+
+.dirty-callout-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dirty-callout-text svg {
+  color: var(--amber);
+  flex-shrink: 0;
+}
+
+/* Welcome 3-step cards inside DropZone */
+.welcome-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 720px;
+  margin-top: 12px;
+  text-align: left;
+}
+
+@media (max-width: 720px) {
+  .welcome-steps {
+    grid-template-columns: 1fr;
+  }
+}
+
+.welcome-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 13px;
+  border-radius: 8px;
+  border: 1px solid var(--sheet-border);
+  background: var(--sheet-inset);
+}
+
+.welcome-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-bright);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.welcome-step strong {
+  display: block;
+  font-size: 12.5px;
+  margin-bottom: 2px;
+}
+
+.welcome-step small {
+  display: block;
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.38;
+}
+
+/* Safe peak badge in Mode Studio meter box */
+.safe-peak-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-bright);
+}
+
+/* Make sliders inside SuperTip wrapper stretch cleanly */
+.rb-stack-wide > .supertip-trigger,
+.rb-stack-xl > .supertip-trigger {
+  width: 100%;
+}
+
+.rb-stack-wide > .supertip-trigger > .rb-mini-slider,
+.rb-stack-xl > .supertip-trigger > .rb-mini-slider {
+  width: 100%;
+}
+
+.rb-mini-pills > .supertip-trigger {
+  flex: 1;
+}
+
+.rb-mini-pills > .supertip-trigger > .rb-pill {
+  width: 100%;
+}
+
+.meter-metrics > .supertip-trigger {
+  display: block;
+}
+
+.ribbon-toolbar > .ribbon-group .rb-stack > .supertip-trigger > .rb-small {
+  width: 100%;
+}
+
+/* Subtle tactile transitions gated behind reduced-motion */
+@media (prefers-reduced-motion: no-preference) {
+  .rb-large,
+  .rb-small,
+  .style-tile,
+  .btn,
+  .qat-btn,
+  .ribbon-tab,
+  .ab-btn,
+  .play-btn {
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      box-shadow 140ms ease,
+      color 140ms ease,
+      transform 90ms ease;
+  }
+
+  .rb-large:active:not(:disabled),
+  .btn:active:not(:disabled),
+  .play-btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+}

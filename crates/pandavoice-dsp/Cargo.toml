@@ -1,0 +1,18 @@
+[package]
+name = "pandavoice-dsp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+symphonia = { version = "0.5", features = ["all"] }
+nnnoiseless = { version = "0.5", default-features = false }
+ebur128 = "0.1"
+realfft = "3.5"
+hound = "3.5"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+
+[[bin]]
+name = "pandavoice-cli"
+path = "src/bin/pandavoice-cli.rs"

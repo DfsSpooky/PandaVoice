@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#090c10"/>
+    </linearGradient>
+    <linearGradient id="emerald" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="228" fill="url(#bg)"/>
+  <rect x="24" y="24" width="976" height="976" rx="208" fill="none" stroke="#1f2937" stroke-width="10"/>
+  <!-- Minimalist panda ears -->
+  <circle cx="316" cy="306" r="108" fill="#1e293b" stroke="#34d399" stroke-width="22"/>
+  <circle cx="708" cy="306" r="108" fill="#1e293b" stroke="#34d399" stroke-width="22"/>
+  <!-- Head / studio shield -->
+  <circle cx="512" cy="542" r="286" fill="#0f172a" stroke="#334155" stroke-width="16"/>
+  <!-- Emerald studio soundwave bars -->
+  <rect x="308" y="492" width="44" height="100" rx="22" fill="url(#emerald)"/>
+  <rect x="392" y="402" width="44" height="280" rx="22" fill="url(#emerald)"/>
+  <rect x="476" y="338" width="72" height="408" rx="36" fill="url(#emerald)"/>
+  <rect x="588" y="418" width="44" height="248" rx="22" fill="url(#emerald)"/>
+  <rect x="672" y="486" width="44" height="112" rx="22" fill="url(#emerald)"/>
+</svg>
