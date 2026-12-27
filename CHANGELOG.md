@@ -16,6 +16,11 @@ Todas las versiones de **PandaVoice Studio** siguen versionado semántico (`MAYO
 - **Archivos recientes**, botón **Mostrar en carpeta**, **atajos de estudio** (`Espacio`, `Tab`/`B`, `Ctrl/⌘+O/Enter/S/R`), selector de idioma **ES / EN** y **verificador de actualizaciones** desde GitHub Releases.
 - **Asociación de archivos («Abrir con PandaVoice»)** y soporte completo de **CI / Releases para Linux** (`.AppImage` / `.deb`) con FFmpeg empaquetado.
 
+## [v0.1.1] - 2026-12-27
+
+### Cambios
+- Actualización de versión a v0.1.1.
+
 ## [v0.1.0] - 2026-12-26
 
 ### Agregado
