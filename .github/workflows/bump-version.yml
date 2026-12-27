@@ -1,0 +1,95 @@
+name: Nueva Versión y Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Tipo de incremento de versión"
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+        default: patch
+        required: true
+      custom_version:
+        description: "Opcional: versión exacta X.Y.Z (ej. 0.1.0 o 1.0.0); reemplaza el selector anterior"
+        type: string
+        required: false
+        default: ""
+      release_draft:
+        description: "Crear Release como borrador (recomendado)"
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    name: Actualizar versión y crear tag
+    runs-on: ubuntu-latest
+    outputs:
+      new_version: ${{ steps.bump.outputs.new_version }}
+      tag: ${{ steps.bump.outputs.tag }}
+
+    steps:
+      - name: Checkout de main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Actualizar archivos de versión
+        id: bump
+        shell: bash
+        env:
+          BUMP: ${{ inputs.bump }}
+          CUSTOM_VERSION: ${{ inputs.custom_version }}
+        run: |
+          TRIMMED="$(echo "$CUSTOM_VERSION" | xargs)"
+          if [ -n "$TRIMMED" ]; then
+            TARGET="$TRIMMED"
+          else
+            TARGET="$BUMP"
+          fi
+          node scripts/bump-version.mjs "$TARGET" --github-output
+
+      - name: Commit y tag
+        shell: bash
+        env:
+          TAG: ${{ steps.bump.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add package.json package-lock.json Cargo.toml src-tauri/tauri.conf.json CHANGELOG.md
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): ${TAG}"
+            git push origin HEAD:main
+          else
+            echo "Sin cambios de versión que commitear (se publicará ${TAG})."
+          fi
+
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "El tag ${TAG} ya existe en origin; se reutilizará."
+          else
+            git tag -a "$TAG" -m "PandaVoice Studio ${TAG}"
+            git push origin "$TAG"
+          fi
+
+  release:
+    name: Compilar y publicar Release
+    needs: bump
+    uses: ./.github/workflows/release.yml
+    permissions:
+      contents: write
+    with:
+      tag: ${{ needs.bump.outputs.tag }}
+      release_draft: ${{ inputs.release_draft }}
