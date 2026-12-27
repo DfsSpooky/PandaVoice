@@ -10,6 +10,7 @@ dist-ssr/
 target/
 src-tauri/target/
 src-tauri/gen/schemas/
+src-tauri/binaries/
 src-tauri/WixTools/
 **/*.rs.bk
 *.pdb

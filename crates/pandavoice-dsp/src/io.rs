@@ -50,8 +50,78 @@ pub fn is_video_extension(path: &Path) -> bool {
     matches!(ext.as_str(), "mp4" | "mov" | "mkv" | "webm" | "m4v" | "avi")
 }
 
+fn resolve_ffmpeg_in_dir(exe_dir: &Path) -> Option<PathBuf> {
+    let bin_name = if cfg!(windows) {
+        "ffmpeg.exe"
+    } else {
+        "ffmpeg"
+    };
+    let beside_exe = exe_dir.join(bin_name);
+    if beside_exe.is_file() {
+        return Some(beside_exe);
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let in_resources = exe_dir.join("../Resources").join(bin_name);
+        if in_resources.is_file() {
+            return Some(in_resources);
+        }
+    }
+
+    None
+}
+
+/// Resolves the FFmpeg executable path, prioritizing a bundled sidecar placed
+/// next to the application binary (Tauri `externalBin`), then common macOS
+/// package-manager locations, and finally `ffmpeg` on `PATH`.
+pub fn ffmpeg_binary_path() -> PathBuf {
+    if let Some(custom) = std::env::var_os("PANDAVOICE_FFMPEG") {
+        let p = PathBuf::from(custom);
+        if p.is_file() {
+            return p;
+        }
+    }
+
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(exe_dir) = exe.parent() {
+            if let Some(found) = resolve_ffmpeg_in_dir(exe_dir) {
+                return found;
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        for candidate in [
+            "/opt/homebrew/bin/ffmpeg",
+            "/usr/local/bin/ffmpeg",
+            "/opt/local/bin/ffmpeg",
+        ] {
+            let p = PathBuf::from(candidate);
+            if p.is_file() {
+                return p;
+            }
+        }
+    }
+
+    PathBuf::from("ffmpeg")
+}
+
+fn ffmpeg_command() -> Command {
+    #[allow(unused_mut)]
+    let mut cmd = Command::new(ffmpeg_binary_path());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd
+}
+
 pub fn ffmpeg_available() -> bool {
-    Command::new("ffmpeg")
+    ffmpeg_command()
         .arg("-version")
         .output()
         .map(|o| o.status.success())
@@ -214,7 +284,7 @@ fn decode_via_ffmpeg(path: &Path) -> Result<AudioBuffer, DspError> {
     }
 
     let tmp_path = unique_temp_wav("decode");
-    let status = Command::new("ffmpeg")
+    let status = ffmpeg_command()
         .args(["-y", "-loglevel", "error", "-i"])
         .arg(path)
         .args(["-vn", "-acodec", "pcm_f32le", "-ar", "48000", "-f", "wav"])
@@ -323,7 +393,7 @@ pub fn export_mp3(wav_path: &Path, out_path: &Path) -> Result<(), DspError> {
     if !ffmpeg_available() {
         return Err(DspError::FfmpegMissing);
     }
-    let output = Command::new("ffmpeg")
+    let output = ffmpeg_command()
         .args(["-y", "-loglevel", "error", "-i"])
         .arg(wav_path)
         .args(["-codec:a", "libmp3lame", "-b:a", "320k"])
@@ -345,7 +415,7 @@ pub fn remux_video_with_audio(
     if !ffmpeg_available() {
         return Err(DspError::FfmpegMissing);
     }
-    let output = Command::new("ffmpeg")
+    let output = ffmpeg_command()
         .args(["-y", "-loglevel", "error", "-i"])
         .arg(original_video)
         .args(["-i"])
@@ -372,4 +442,45 @@ fn unique_temp_wav(prefix: &str) -> PathBuf {
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     std::env::temp_dir().join(format!("pandavoice_{prefix}_{}_{ts}.wav", std::process::id()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn make_temp_dir(label: &str) -> PathBuf {
+        let ts = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!(
+            "pandavoice_io_test_{label}_{}_{ts}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).expect("create temp test dir");
+        dir
+    }
+
+    #[test]
+    fn resolve_ffmpeg_in_dir_finds_bundled_binary() {
+        let dir = make_temp_dir("found");
+        let bin_name = if cfg!(windows) {
+            "ffmpeg.exe"
+        } else {
+            "ffmpeg"
+        };
+        let fake_bin = dir.join(bin_name);
+        std::fs::write(&fake_bin, b"fake").expect("write fake ffmpeg");
+
+        assert_eq!(resolve_ffmpeg_in_dir(&dir), Some(fake_bin));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn resolve_ffmpeg_in_dir_returns_none_when_missing() {
+        let dir = make_temp_dir("missing");
+        assert_eq!(resolve_ffmpeg_in_dir(&dir), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

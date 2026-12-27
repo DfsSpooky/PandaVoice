@@ -132,7 +132,7 @@ jobs:
               "- **macOS Intel:** archivo `...x64.dmg`",
               "- **Windows 64-bit:** archivo `....msi` o `...-setup.exe`",
               "",
-              "> **Nota:** FFmpeg es opcional, pero se recomienda tenerlo instalado para importar/remuxear video (`MP4`/`MOV`/`MKV`/`WEBM`) y exportar `MP3`.",
+              "> **Todo incluido:** Los 3 instaladores ya traen **FFmpeg empaquetado**, así que no necesitas instalar nada adicional para procesar videos (`MP4`/`MOV`/`MKV`/`WEBM`) ni exportar `MP3`.",
             ].join("\n");
 
             const body = notes ? `${notes}\n\n${downloadGuide}` : downloadGuide;
@@ -163,15 +163,15 @@ jobs:
           - name: macOS Apple Silicon (aarch64)
             platform: macos-latest
             rust_target: aarch64-apple-darwin
-            args: --target aarch64-apple-darwin
+            args: --config src-tauri/tauri.bundled.conf.json --target aarch64-apple-darwin
           - name: macOS Intel (x64)
             platform: macos-latest
             rust_target: x86_64-apple-darwin
-            args: --target x86_64-apple-darwin
+            args: --config src-tauri/tauri.bundled.conf.json --target x86_64-apple-darwin
           - name: Windows 64-bit (x64)
             platform: windows-latest
             rust_target: x86_64-pc-windows-msvc
-            args: ""
+            args: --config src-tauri/tauri.bundled.conf.json
     runs-on: ${{ matrix.platform }}
 
     steps:
@@ -198,6 +198,9 @@ jobs:
 
       - name: Instalar dependencias de frontend
         run: npm ci
+
+      - name: Descargar FFmpeg estático (${{ matrix.rust_target }})
+        run: node scripts/download-ffmpeg.mjs --target ${{ matrix.rust_target }}
 
       - name: Compilar y subir instaladores con Tauri
         uses: tauri-apps/tauri-action@v1

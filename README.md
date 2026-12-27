@@ -41,23 +41,15 @@ Descarga la versión más reciente desde **[GitHub Releases](https://github.com/
 | **Windows** | 64-bit (x64) | `....msi` o `...-setup.exe` |
 
 <details>
-<summary><b>ℹ️ Primer inicio (macOS Gatekeeper / Windows SmartScreen) y FFmpeg opcional</b></summary>
+<summary><b>ℹ️ Primer inicio (macOS Gatekeeper / Windows SmartScreen) y FFmpeg integrado</b></summary>
 
 #### Avisos de seguridad al abrir por primera vez
 Al ser un proyecto open source sin certificado comercial de pago, el sistema operativo puede mostrar una advertencia la primera vez:
 - **macOS:** haz clic derecho sobre la app → **Abrir** → confirma **Abrir** (o permite la ejecución en *Ajustes del Sistema → Privacidad y seguridad*).
 - **Windows:** en la ventana de SmartScreen pulsa **Más información** → **Ejecutar de todas formas**.
 
-#### Instalar FFmpeg *(opcional pero recomendado)*
-Sin FFmpeg ya puedes procesar y exportar `WAV`, `MP3`, `FLAC`, `OGG`, etc. Instálalo si quieres **importar/remuxear video** (`MP4`, `MOV`, `MKV`, `WEBM`) o **exportar en MP3 320 kbps**:
-
-```bash
-# macOS (Homebrew)
-brew install ffmpeg
-
-# Windows (winget)
-winget install Gyan.FFmpeg
-```
+#### FFmpeg ya viene incluido
+Los instaladores oficiales de **macOS (Apple Silicon e Intel)** y **Windows 64-bit** ya incluyen **FFmpeg estático empaquetado** como *sidecar* — no necesitas instalar nada adicional ni configurar el `PATH` para abrir/remuxear videos (`MP4`, `MOV`, `MKV`, `WEBM`) o exportar `MP3 320 kbps`.
 
 </details>
 
@@ -117,10 +109,10 @@ flowchart LR
 | Tipo | Formatos | Requisito |
 | :--- | :--- | :--- |
 | **Entrada — Audio** | `WAV`, `MP3`, `M4A` / `AAC`, `FLAC`, `OGG`, `AIFF`, `OPUS` | Nativo en Rust (`symphonia`) |
-| **Entrada — Video** | `MP4`, `MOV`, `MKV`, `WEBM`, `M4V`, `AVI` | Requiere `ffmpeg` |
+| **Entrada — Video** | `MP4`, `MOV`, `MKV`, `WEBM`, `M4V`, `AVI` | FFmpeg *(incluido en instaladores)* |
 | **Salida — Estudio** | `WAV` 48 kHz / 24-bit | Nativo en Rust (`hound`) |
-| **Salida — Comprimida** | `MP3` 320 kbps | Requiere `ffmpeg` |
-| **Salida — Video remux** | Mantiene video original intacto (`-c:v copy`) + audio mejorado | Requiere `ffmpeg` |
+| **Salida — Comprimida** | `MP3` 320 kbps | FFmpeg *(incluido en instaladores)* |
+| **Salida — Video remux** | Mantiene video original intacto (`-c:v copy`) + audio mejorado | FFmpeg *(incluido en instaladores)* |
 
 ---
 
@@ -153,7 +145,8 @@ PandaVoice/
 ├── src/                    # Interfaz React 19 + TypeScript (Cinta Office 2010, A/B, Lote)
 ├── src-tauri/              # Integración Tauri v2, comandos IPC, iconos y configuración
 ├── scripts/
-│   └── bump-version.mjs    # Sincroniza versión en package.json, Cargo.toml, tauri.conf.json y CHANGELOG
+│   ├── bump-version.mjs    # Sincroniza versión en package.json, Cargo.toml, tauri.conf.json y CHANGELOG
+│   └── download-ffmpeg.mjs # Descarga FFmpeg estático hacia src-tauri/binaries/ para empaquetado
 └── .github/
     ├── ISSUE_TEMPLATE/     # Plantillas para reportes de errores y sugerencias
     └── workflows/          # CI, Releases (macOS + Windows) y bump de versión en 1 clic
@@ -178,10 +171,16 @@ cd PandaVoice
 # Instalar dependencias de frontend
 npm install
 
-# Iniciar en modo desarrollo (Tauri + Vite)
+# Iniciar en modo desarrollo (Tauri + Vite; usa FFmpeg del sistema si está instalado)
 npm run tauri dev
 
-# Compilar instalador nativo para tu sistema operativo actual
+# Descargar FFmpeg estático localmente (opcional para desarrollo o empaquetado)
+npm run ffmpeg:fetch
+
+# Compilar instalador nativo para tu sistema operativo actual con FFmpeg empaquetado
+npm run tauri:build:bundled
+
+# Compilar instalador nativo sin empaquetar FFmpeg
 npm run tauri build
 
 # Ejecutar los tests del workspace en Rust

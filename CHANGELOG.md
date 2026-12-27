@@ -13,4 +13,5 @@ Todas las versiones de **PandaVoice Studio** siguen versionado semántico (`MAYO
 - Soporte para audio (`WAV`, `MP3`, `M4A`, `FLAC`, `OGG`) y video (`MP4`, `MOV`, `MKV`, `WEBM`) con remux sin re-renderizar.
 - Interfaz moderna en cinta estilo **Microsoft Office 2010** con menú Backstage (`Archivo`), galería de Estilos de Estudio, temas **Obsidian 2010** / **Silver 2010**, barra de estado y comparador **A/B** en vivo.
 - **SuperTips** enriquecidos en español, guía de 3 pasos y modo de procesamiento por **lotes**.
+- **FFmpeg estático empaquetado** automáticamente en los instaladores de **macOS (Apple Silicon / Intel)** y **Windows 64-bit** (sin instalación manual), con ejecución silenciosa en Windows (`CREATE_NO_WINDOW`).
 - Pipelines automáticos de **GitHub Actions** (CI, Releases para macOS Apple Silicon/Intel y Windows, y bump de versión en 1 clic).
