@@ -5,6 +5,11 @@ Todas las versiones de **PandaVoice Studio** siguen versionado semántico (`MAYO
 - **MENOR** (`0.1.0 → 0.2.0`): nuevas funciones compatibles con lo anterior.
 - **MAYOR** (`0.1.0 → 1.0.0`): primer lanzamiento estable o cambios grandes.
 
+## [v0.1.1] - 2026-12-27
+
+### Cambios
+- Actualización de versión a v0.1.1.
+
 ## [v0.1.0] - 2026-12-26
 
 ### Agregado
