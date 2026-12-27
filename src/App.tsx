@@ -4,19 +4,24 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import {
+  Activity,
+  AlertTriangle,
   CheckCircle2,
   Download,
   FileAudio,
   Film,
+  FolderOpen,
   FolderPlus,
   Layers,
   Loader2,
+  Mic,
   RefreshCw,
   Sparkles,
   Upload,
 } from "lucide-react";
 import { BackstageView } from "./components/BackstageView";
 import { BatchModal } from "./components/BatchModal";
+import { MicRecorderModal } from "./components/MicRecorderModal";
 import {
   Ribbon,
   type BatchFormat,
@@ -24,18 +29,26 @@ import {
   type StudioTheme,
 } from "./components/Ribbon";
 import { SuperTip } from "./components/SuperTip";
-import { WaveformABPlayer } from "./components/WaveformABPlayer";
+import { WaveformABPlayer, type TimeSelection } from "./components/WaveformABPlayer";
+import { COPY, readInitialLang, saveLang, type Lang } from "./i18n";
 import type {
   AudioStats,
   BatchItemResult,
   BatchProgressEvent,
   Capabilities,
+  CustomPreset,
+  ExportFormat,
   ExportResult,
   MediaInspection,
   PresetInfo,
   ProcessingOptions,
   ProcessResponse,
   ProgressEvent,
+  RecentFile,
+  StudioPreset,
+  UpdateInfo,
+  WatchFolderEvent,
+  WatchFolderStatus,
 } from "./types";
 
 const ACCEPTED_EXTENSIONS = new Set([
@@ -54,6 +67,10 @@ const ACCEPTED_EXTENSIONS = new Set([
   "m4v",
   "avi",
 ]);
+
+const CUSTOM_PRESETS_KEY = "pandavoice-custom-presets";
+const RECENT_FILES_KEY = "pandavoice-recent-files";
+const RELEASES_API_URL = "https://api.github.com/repos/DfsSpooky/PandaVoice/releases/latest";
 
 function extOf(path: string): string {
   const parts = path.split(".");
@@ -81,6 +98,18 @@ function formatDbtp(v: number): string {
   return `${v.toFixed(2)} dBTP`;
 }
 
+function compareSemver(a: string, b: string): number {
+  const pa = a.replace(/^v/, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = b.replace(/^v/, "").split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    const da = pa[i] ?? 0;
+    const db = pb[i] ?? 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
+
 const DEFAULT_OPTIONS: ProcessingOptions = {
   preset: "podcast_warm",
   intensity: 0.85,
@@ -91,6 +120,11 @@ const DEFAULT_OPTIONS: ProcessingOptions = {
   deesserStrength: 0.55,
   warmthDb: 0,
   clarityDb: 0,
+  forceMono: false,
+  vocalRiderStrength: 0.5,
+  deplosiveStrength: 0.55,
+  previewStartSecs: null,
+  previewEndSecs: null,
 };
 
 function readInitialTheme(): StudioTheme {
@@ -102,19 +136,52 @@ function readInitialTheme(): StudioTheme {
   }
 }
 
+function readCustomPresets(): CustomPreset[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_PRESETS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function readRecentFiles(): RecentFile[] {
+  try {
+    const raw = localStorage.getItem(RECENT_FILES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function App() {
+  const [lang, setLang] = useState<Lang>(readInitialLang);
   const [theme, setTheme] = useState<StudioTheme>(readInitialTheme);
   const [activeTab, setActiveTab] = useState<RibbonTabId>("inicio");
   const [ribbonCollapsed, setRibbonCollapsed] = useState(false);
   const [backstageOpen, setBackstageOpen] = useState(false);
 
   const [presets, setPresets] = useState<PresetInfo[]>([]);
+  const [customPresets, setCustomPresets] = useState<CustomPreset[]>(readCustomPresets);
+  const [activeCustomPresetId, setActiveCustomPresetId] = useState<string | null>(null);
+  const [savePresetModalOpen, setSavePresetModalOpen] = useState(false);
+  const [newPresetName, setNewPresetName] = useState("");
+
+  const [recentFiles, setRecentFiles] = useState<RecentFile[]>(readRecentFiles);
+  const [recorderOpen, setRecorderOpen] = useState(false);
+
   const [caps, setCaps] = useState<Capabilities>({ ffmpegAvailable: false, platform: "" });
   const [options, setOptions] = useState<ProcessingOptions>(DEFAULT_OPTIONS);
+  const [selection, setSelection] = useState<TimeSelection | null>(null);
 
   const [media, setMedia] = useState<MediaInspection | null>(null);
   const [result, setResult] = useState<ProcessResponse | null>(null);
   const [lastProcessedKey, setLastProcessedKey] = useState<string | null>(null);
+  const [lastExportPath, setLastExportPath] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isInspecting, setIsInspecting] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -129,20 +196,109 @@ export default function App() {
   const [batchProgress, setBatchProgress] = useState<BatchProgressEvent | null>(null);
   const [batchError, setBatchError] = useState<string | null>(null);
 
+  const [watchStatus, setWatchStatus] = useState<WatchFolderStatus>({
+    active: false,
+    inputDir: null,
+    outputDir: null,
+    format: "wav24",
+    processedCount: 0,
+  });
+  const [watchInputDir, setWatchInputDir] = useState("");
+  const [watchOutputDir, setWatchOutputDir] = useState("");
+  const [watchEvents, setWatchEvents] = useState<WatchFolderEvent[]>([]);
+
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Sync theme attribute on <html> and persist preference.
+  const t = COPY[lang];
+
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try {
       localStorage.setItem("pandavoice-theme", theme);
     } catch {
-      /* ignore storage errors */
+      /* ignore */
     }
   }, [theme]);
 
-  // Load presets & capabilities from Rust backend on mount.
+  useEffect(() => {
+    saveLang(lang);
+  }, [lang]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CUSTOM_PRESETS_KEY, JSON.stringify(customPresets));
+    } catch {
+      /* ignore */
+    }
+  }, [customPresets]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(RECENT_FILES_KEY, JSON.stringify(recentFiles));
+    } catch {
+      /* ignore */
+    }
+  }, [recentFiles]);
+
+  const checkForUpdates = useCallback(async (currentVersion: string, silent = false) => {
+    if (!silent) setCheckingUpdate(true);
+    try {
+      const res = await fetch(RELEASES_API_URL, {
+        headers: { Accept: "application/vnd.github+json" },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const latestRaw = String(data?.tag_name ?? "").replace(/^v/, "");
+      const releaseUrl = String(data?.html_url ?? "https://github.com/DfsSpooky/PandaVoice/releases/latest");
+      if (latestRaw) {
+        setUpdateInfo({
+          currentVersion,
+          latestVersion: latestRaw,
+          releaseUrl,
+          hasUpdate: compareSemver(latestRaw, currentVersion) > 0,
+          checkedAt: Date.now(),
+        });
+      }
+    } catch {
+      /* offline or rate limited */
+    } finally {
+      if (!silent) setCheckingUpdate(false);
+    }
+  }, []);
+
+  const loadSingleFile = useCallback(async (filePath: string) => {
+    setError(null);
+    setNotice(null);
+    setResult(null);
+    setLastProcessedKey(null);
+    setLastExportPath(null);
+    setSelection(null);
+    setProgress(null);
+    setIsInspecting(true);
+    setActiveTab("inicio");
+    setBackstageOpen(false);
+    try {
+      const info = await invoke<MediaInspection>("inspect_media", { path: filePath });
+      setMedia(info);
+      setRecentFiles((prev) => {
+        const filtered = prev.filter((item) => item.path !== info.path);
+        return [
+          { path: info.path, fileName: info.fileName, isVideo: info.isVideo, openedAt: Date.now() },
+          ...filtered,
+        ].slice(0, 8);
+      });
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setIsInspecting(false);
+    }
+  }, []);
+
+  // Load presets, capabilities, pending CLI/OS files, watch status & silent update check.
   useEffect(() => {
     invoke<PresetInfo[]>("get_presets")
       .then((list) => {
@@ -154,16 +310,44 @@ export default function App() {
       .catch((e) => setError(`Error cargando presets: ${String(e)}`));
 
     invoke<Capabilities>("check_capabilities")
-      .then(setCaps)
+      .then((c) => {
+        setCaps(c);
+        void checkForUpdates(c.appVersion ?? "0.1.0", true);
+      })
       .catch(() => {
         /* ignore */
       });
-  }, []);
 
-  // Listen to Rust processing progress events.
+    invoke<WatchFolderStatus>("get_watch_folder_status")
+      .then((st) => {
+        setWatchStatus(st);
+        if (st.inputDir) setWatchInputDir(st.inputDir);
+        if (st.outputDir) setWatchOutputDir(st.outputDir);
+      })
+      .catch(() => {
+        /* ignore */
+      });
+
+    invoke<string[]>("take_pending_open_files")
+      .then((files) => {
+        if (files.length === 1) {
+          void loadSingleFile(files[0]);
+        } else if (files.length > 1) {
+          setBatchPaths((prev) => Array.from(new Set([...prev, ...files])));
+          setActiveTab("lote");
+        }
+      })
+      .catch(() => {
+        /* ignore */
+      });
+  }, [checkForUpdates, loadSingleFile]);
+
+  // Listen to Rust progress, watch-folder, and macOS Open-With events.
   useEffect(() => {
     let unlistenStudio: (() => void) | undefined;
     let unlistenBatch: (() => void) | undefined;
+    let unlistenWatch: (() => void) | undefined;
+    let unlistenOpen: (() => void) | undefined;
 
     listen<ProgressEvent>("studio-progress", (event) => {
       setProgress(event.payload);
@@ -177,32 +361,37 @@ export default function App() {
       unlistenBatch = fn;
     });
 
+    listen<WatchFolderEvent>("watch-folder-event", (event) => {
+      setWatchEvents((prev) => [event.payload, ...prev].slice(0, 20));
+      setWatchStatus((prev) => ({
+        ...prev,
+        processedCount: prev.processedCount + (event.payload.ok ? 1 : 0),
+      }));
+    }).then((fn) => {
+      unlistenWatch = fn;
+    });
+
+    listen<string[]>("open-external-files", (event) => {
+      const files = event.payload;
+      if (files.length === 1) {
+        void loadSingleFile(files[0]);
+      } else if (files.length > 1) {
+        setBatchPaths((prev) => Array.from(new Set([...prev, ...files])));
+        setActiveTab("lote");
+      }
+    }).then((fn) => {
+      unlistenOpen = fn;
+    });
+
     return () => {
       unlistenStudio?.();
       unlistenBatch?.();
+      unlistenWatch?.();
+      unlistenOpen?.();
     };
-  }, []);
+  }, [loadSingleFile]);
 
-  const loadSingleFile = useCallback(async (filePath: string) => {
-    setError(null);
-    setNotice(null);
-    setResult(null);
-    setLastProcessedKey(null);
-    setProgress(null);
-    setIsInspecting(true);
-    setActiveTab("inicio");
-    setBackstageOpen(false);
-    try {
-      const info = await invoke<MediaInspection>("inspect_media", { path: filePath });
-      setMedia(info);
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setIsInspecting(false);
-    }
-  }, []);
-
-  // Native Tauri drag-and-drop (macOS & Windows).
+  // Native Tauri drag-and-drop.
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     getCurrentWebview()
@@ -234,7 +423,7 @@ export default function App() {
         unlisten = fn;
       })
       .catch(() => {
-        /* running outside Tauri webview */
+        /* outside Tauri webview */
       });
 
     return () => {
@@ -242,15 +431,10 @@ export default function App() {
     };
   }, [loadSingleFile]);
 
-  const handleOpenDialog = async () => {
+  const handleOpenDialog = useCallback(async () => {
     const selected = await open({
       multiple: true,
-      filters: [
-        {
-          name: "Audio y Video",
-          extensions: Array.from(ACCEPTED_EXTENSIONS),
-        },
-      ],
+      filters: [{ name: "Audio y Video", extensions: Array.from(ACCEPTED_EXTENSIONS) }],
     });
     if (!selected) return;
     if (Array.isArray(selected)) {
@@ -264,17 +448,12 @@ export default function App() {
     } else if (typeof selected === "string") {
       await loadSingleFile(selected);
     }
-  };
+  }, [loadSingleFile]);
 
   const handleBatchAddFiles = async () => {
     const selected = await open({
       multiple: true,
-      filters: [
-        {
-          name: "Audio o Video",
-          extensions: Array.from(ACCEPTED_EXTENSIONS),
-        },
-      ],
+      filters: [{ name: "Audio o Video", extensions: Array.from(ACCEPTED_EXTENSIONS) }],
     });
     if (Array.isArray(selected) && selected.length > 0) {
       setBatchPaths((prev) => Array.from(new Set([...prev, ...selected])));
@@ -309,7 +488,7 @@ export default function App() {
       const res = await invoke<BatchItemResult[]>("batch_process", {
         paths: batchPaths,
         outputDir: targetDir,
-        options,
+        options: { ...options, previewStartSecs: null, previewEndSecs: null },
         format: batchFormat,
       });
       setBatchResults(res);
@@ -321,101 +500,310 @@ export default function App() {
     }
   };
 
+  const handleWatchPickInput = async () => {
+    const dir = await open({ directory: true, multiple: false });
+    if (typeof dir === "string") setWatchInputDir(dir);
+  };
+
+  const handleWatchPickOutput = async () => {
+    const dir = await open({ directory: true, multiple: false });
+    if (typeof dir === "string") setWatchOutputDir(dir);
+  };
+
+  const handleWatchStart = async () => {
+    if (!watchInputDir || !watchOutputDir) return;
+    setError(null);
+    try {
+      const st = await invoke<WatchFolderStatus>("start_watch_folder", {
+        inputDir: watchInputDir,
+        outputDir: watchOutputDir,
+        options: { ...options, previewStartSecs: null, previewEndSecs: null },
+        format: batchFormat,
+      });
+      setWatchStatus(st);
+      setWatchEvents([]);
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  const handleWatchStop = async () => {
+    try {
+      const st = await invoke<WatchFolderStatus>("stop_watch_folder");
+      setWatchStatus(st);
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
   const handleSelectPreset = (preset: PresetInfo) => {
-    setOptions({ ...preset.defaults });
+    setActiveCustomPresetId(null);
+    setOptions({ ...preset.defaults, previewStartSecs: null, previewEndSecs: null });
     setNotice(null);
+  };
+
+  const handleSelectCustomPreset = (cp: CustomPreset) => {
+    setActiveCustomPresetId(cp.id);
+    setOptions({ ...cp.options, previewStartSecs: null, previewEndSecs: null });
+    setNotice(null);
+  };
+
+  const handleConfirmSavePreset = () => {
+    const trimmed = newPresetName.trim();
+    if (!trimmed) return;
+    const cleanOpts: ProcessingOptions = {
+      ...options,
+      previewStartSecs: null,
+      previewEndSecs: null,
+    };
+    const cp: CustomPreset = {
+      id: `custom-${Date.now()}`,
+      name: trimmed,
+      createdAt: new Date().toISOString(),
+      options: cleanOpts,
+    };
+    setCustomPresets((prev) => [...prev, cp]);
+    setActiveCustomPresetId(cp.id);
+    setNewPresetName("");
+    setSavePresetModalOpen(false);
+    setNotice(`Preset personalizado guardado: "${trimmed}"`);
+  };
+
+  const handleDeleteCustomPreset = (id: string) => {
+    setCustomPresets((prev) => prev.filter((p) => p.id !== id));
+    if (activeCustomPresetId === id) setActiveCustomPresetId(null);
+  };
+
+  const handleExportCustomPreset = async () => {
+    const dest = await save({
+      defaultPath: "pandavoice-preset.json",
+      filters: [{ name: "JSON Preset", extensions: ["json"] }],
+    });
+    if (!dest) return;
+    try {
+      const payload = {
+        name: "PandaVoice Custom Preset",
+        version: 1,
+        options: { ...options, previewStartSecs: null, previewEndSecs: null },
+      };
+      await invoke("write_preset_json", {
+        path: dest,
+        content: JSON.stringify(payload, null, 2),
+      });
+      setNotice(`Preset exportado en: ${dest}`);
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  const handleImportCustomPreset = async () => {
+    const picked = await open({
+      multiple: false,
+      filters: [{ name: "JSON Preset", extensions: ["json"] }],
+    });
+    if (typeof picked !== "string") return;
+    try {
+      const raw = await invoke<string>("read_preset_json", { path: picked });
+      const parsed = JSON.parse(raw);
+      const opts = parsed?.options ?? parsed;
+      if (!opts || typeof opts !== "object") {
+        throw new Error("El JSON no tiene formato de preset válido.");
+      }
+      const name = String(parsed?.name || "Preset importado");
+      const merged: ProcessingOptions = {
+        ...DEFAULT_OPTIONS,
+        ...opts,
+        previewStartSecs: null,
+        previewEndSecs: null,
+      };
+      const cp: CustomPreset = {
+        id: `custom-${Date.now()}`,
+        name,
+        createdAt: new Date().toISOString(),
+        options: merged,
+      };
+      setCustomPresets((prev) => [...prev, cp]);
+      setActiveCustomPresetId(cp.id);
+      setOptions(merged);
+      setNotice(`Preset importado: "${name}"`);
+    } catch (e) {
+      setError(String(e));
+    }
   };
 
   const handleUpdateOptions = (patch: Partial<ProcessingOptions>) => {
+    setActiveCustomPresetId(null);
     setOptions((prev) => ({ ...prev, ...patch }));
   };
 
-  const handleProcess = async () => {
-    if (!media) return;
-    setError(null);
-    setNotice(null);
-    setIsProcessing(true);
-    setProgress({ sessionId: media.sessionId, stage: "Iniciando motor Rust...", percent: 2 });
-    const snapshotKey = JSON.stringify(options);
-    try {
-      const res = await invoke<ProcessResponse>("process_studio", {
-        sessionId: media.sessionId,
-        path: media.path,
-        options,
+  const handleProcess = useCallback(
+    async (segmentOnly?: TimeSelection | null) => {
+      if (!media) return;
+      setError(null);
+      setNotice(null);
+      setLastExportPath(null);
+      setIsProcessing(true);
+      setProgress({ sessionId: media.sessionId, stage: "Iniciando motor Rust...", percent: 2 });
+
+      const effectiveOpts: ProcessingOptions = segmentOnly
+        ? { ...options, previewStartSecs: segmentOnly.start, previewEndSecs: segmentOnly.end }
+        : { ...options, previewStartSecs: null, previewEndSecs: null };
+
+      const snapshotKey = JSON.stringify({ ...options, previewStartSecs: null, previewEndSecs: null });
+      try {
+        const res = await invoke<ProcessResponse>("process_studio", {
+          sessionId: media.sessionId,
+          path: media.path,
+          options: effectiveOpts,
+        });
+        setResult(res);
+        setLastProcessedKey(res.isPreviewSegment ? null : snapshotKey);
+        setNotice(
+          res.isPreviewSegment
+            ? "Vista previa de tramo lista. Si te gusta cómo suena, pulsa Procesar archivo completo."
+            : "¡Listo en Modo Estudio! Alterna A/B con Tab/B o exporta desde la cinta."
+        );
+      } catch (e) {
+        setError(String(e));
+      } finally {
+        setIsProcessing(false);
+      }
+    },
+    [media, options]
+  );
+
+  const handleExport = useCallback(
+    async (format: ExportFormat) => {
+      if (!media || !result) return;
+      if (result.isPreviewSegment) {
+        setError("Primero procesa el archivo completo antes de exportar.");
+        return;
+      }
+      setError(null);
+      setNotice(null);
+      setLastExportPath(null);
+
+      const baseStem = stemOf(media.fileName);
+      const origExt = extOf(media.fileName) || "mp4";
+      const map: Record<ExportFormat, { name: string; label: string; exts: string[] }> = {
+        wav24: { name: `${baseStem}_studio_24bit.wav`, label: "WAV 24-bit Estudio", exts: ["wav"] },
+        wav16_44k: { name: `${baseStem}_studio_44k.wav`, label: "WAV 16-bit 44.1 kHz", exts: ["wav"] },
+        mp3: { name: `${baseStem}_studio_320k.mp3`, label: "MP3 320 kbps", exts: ["mp3"] },
+        flac: { name: `${baseStem}_studio.flac`, label: "FLAC Lossless", exts: ["flac"] },
+        m4a: { name: `${baseStem}_studio.m4a`, label: "M4A / AAC 256 kbps", exts: ["m4a"] },
+        video_remux: {
+          name: `${baseStem}_studio.${origExt === "mov" ? "mov" : "mp4"}`,
+          label: "Video con audio mejorado",
+          exts: [origExt === "mov" ? "mov" : "mp4"],
+        },
+      };
+      const cfg = map[format];
+
+      const destination = await save({
+        defaultPath: cfg.name,
+        filters: [{ name: cfg.label, extensions: cfg.exts }],
       });
-      setResult(res);
-      setLastProcessedKey(snapshotKey);
-      setNotice("¡Listo en Modo Estudio! Alterna A/B con Tab o exporta desde la cinta.");
+      if (!destination) return;
+
+      setExporting(format);
+      try {
+        const out = await invoke<ExportResult>("export_audio", {
+          studioWavPath: result.studioWavPath,
+          originalPath: media.path,
+          destinationPath: destination,
+          format,
+        });
+        setLastExportPath(out.outputPath);
+        setNotice(`Exportado correctamente en: ${out.outputPath}`);
+      } catch (e) {
+        setError(String(e));
+      } finally {
+        setExporting(null);
+      }
+    },
+    [media, result]
+  );
+
+  const handleRevealPath = async (path: string) => {
+    try {
+      await invoke("reveal_in_folder", { path });
     } catch (e) {
       setError(String(e));
-    } finally {
-      setIsProcessing(false);
     }
   };
 
-  const handleExport = async (format: "wav24" | "mp3" | "video_remux") => {
-    if (!media || !result) return;
-    setError(null);
-    setNotice(null);
-
-    const baseStem = stemOf(media.fileName);
-    const origExt = extOf(media.fileName) || "mp4";
-    const defaultName =
-      format === "wav24"
-        ? `${baseStem}_studio_24bit.wav`
-        : format === "mp3"
-          ? `${baseStem}_studio_320k.mp3`
-          : `${baseStem}_studio.${origExt === "mov" ? "mov" : "mp4"}`;
-
-    const filters =
-      format === "wav24"
-        ? [{ name: "WAV 24-bit Estudio", extensions: ["wav"] }]
-        : format === "mp3"
-          ? [{ name: "MP3 320 kbps", extensions: ["mp3"] }]
-          : [{ name: "Video con audio mejorado", extensions: [origExt === "mov" ? "mov" : "mp4"] }];
-
-    const destination = await save({
-      defaultPath: defaultName,
-      filters,
-    });
-    if (!destination) return;
-
-    setExporting(format);
+  const handleOpenExternalUrl = async (url: string) => {
     try {
-      const out = await invoke<ExportResult>("export_audio", {
-        studioWavPath: result.studioWavPath,
-        originalPath: media.path,
-        destinationPath: destination,
-        format,
-      });
-      setNotice(`Exportado correctamente en: ${out.outputPath}`);
+      await invoke("open_external_url", { url });
     } catch (e) {
       setError(String(e));
-    } finally {
-      setExporting(null);
     }
   };
+
+  // Global studio keyboard shortcuts: Cmd/Ctrl + O, Enter, S, R
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+      const key = e.key.toLowerCase();
+      if (key === "o") {
+        e.preventDefault();
+        void handleOpenDialog();
+      } else if (key === "enter" && media && !isProcessing) {
+        e.preventDefault();
+        void handleProcess(null);
+      } else if (key === "s" && media && result && !result.isPreviewSegment && !exporting) {
+        e.preventDefault();
+        void handleExport("wav24");
+      } else if (key === "r") {
+        e.preventDefault();
+        setRecorderOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [exporting, handleExport, handleOpenDialog, handleProcess, isProcessing, media, result]);
 
   const beforeStats: AudioStats | null = result?.beforeStats ?? media?.stats ?? null;
   const afterStats: AudioStats | null = result?.afterStats ?? null;
+  const beforeDiag = result?.beforeDiagnosis ?? media?.diagnosis ?? null;
+  const afterDiag = result?.afterDiagnosis ?? null;
   const optionsDirty =
-    Boolean(result && lastProcessedKey) && JSON.stringify(options) !== lastProcessedKey;
-  const stepState = result ? 3 : media ? 2 : 1;
-  const statusText = isProcessing && progress
-    ? `${progress.stage} (${progress.percent}%)`
-    : batchRunning && batchProgress
-      ? `Lote ${batchProgress.index + 1}/${batchProgress.total}: ${batchProgress.stage} (${batchProgress.percent}%)`
-      : isInspecting
-        ? "Analizando archivo..."
-        : result
-          ? "Modo Estudio listo para exportar"
-          : media
-            ? "Archivo cargado · Pulsa Mejorar en la cinta"
-            : "Listo · Arrastra un audio o video";
+    Boolean(result && lastProcessedKey) &&
+    JSON.stringify({ ...options, previewStartSecs: null, previewEndSecs: null }) !== lastProcessedKey;
+  const stepState = result && !result.isPreviewSegment ? 3 : media ? 2 : 1;
+
+  const presetNameById = (id: StudioPreset) => presets.find((p) => p.id === id)?.name ?? id;
+
+  const statusText =
+    isProcessing && progress
+      ? `${progress.stage} (${progress.percent}%)`
+      : batchRunning && batchProgress
+        ? `Lote ${batchProgress.index + 1}/${batchProgress.total}: ${batchProgress.stage} (${batchProgress.percent}%)`
+        : isInspecting
+          ? "Analizando archivo..."
+          : result?.isPreviewSegment
+            ? "Vista previa de tramo lista"
+            : result
+              ? "Modo Estudio listo para exportar"
+              : media
+                ? "Archivo cargado · Pulsa Mejorar en la cinta"
+                : "Listo · Arrastra un audio o video";
 
   return (
     <div className="office-shell">
       <Ribbon
+        lang={lang}
+        onToggleLang={() => setLang((l) => (l === "es" ? "en" : "es"))}
+        updateInfo={updateInfo}
+        onOpenUpdate={() => {
+          if (updateInfo?.releaseUrl) {
+            void handleOpenExternalUrl(updateInfo.releaseUrl);
+          } else {
+            setBackstageOpen(true);
+          }
+        }}
+        watchActive={watchStatus.active}
         activeTab={activeTab}
         onTabChange={(tab) => {
           setBackstageOpen(false);
@@ -426,12 +814,22 @@ export default function App() {
         onOpenBackstage={() => setBackstageOpen((v) => !v)}
         backstageOpen={backstageOpen}
         theme={theme}
-        onToggleTheme={() => setTheme((t) => (t === "obsidian" ? "silver" : "obsidian"))}
+        onToggleTheme={() => setTheme((th) => (th === "obsidian" ? "silver" : "obsidian"))}
         caps={caps}
         presets={presets}
+        customPresets={customPresets}
+        activeCustomPresetId={activeCustomPresetId}
         options={options}
         optionsDirty={optionsDirty}
         onSelectPreset={handleSelectPreset}
+        onSelectCustomPreset={handleSelectCustomPreset}
+        onSaveCustomPreset={() => {
+          setNewPresetName("");
+          setSavePresetModalOpen(true);
+        }}
+        onDeleteCustomPreset={handleDeleteCustomPreset}
+        onImportCustomPreset={handleImportCustomPreset}
+        onExportCustomPreset={handleExportCustomPreset}
         onUpdateOptions={handleUpdateOptions}
         onResetEq={() => handleUpdateOptions({ warmthDb: 0, clarityDb: 0 })}
         media={media}
@@ -440,8 +838,9 @@ export default function App() {
         progress={progress}
         exporting={exporting}
         onOpenFile={handleOpenDialog}
-        onProcess={handleProcess}
-        onExport={handleExport}
+        onOpenRecorder={() => setRecorderOpen(true)}
+        onProcess={() => void handleProcess(null)}
+        onExport={(fmt) => void handleExport(fmt)}
         batchCount={batchPaths.length}
         batchFormat={batchFormat}
         batchOutputDir={batchOutputDir}
@@ -452,17 +851,24 @@ export default function App() {
         onBatchRun={handleBatchRun}
       />
 
-      {/* Central Office Workspace / Document Stage */}
       <div className="workspace-stage">
         {backstageOpen ? (
           <BackstageView
+            lang={lang}
+            onToggleLang={() => setLang((l) => (l === "es" ? "en" : "es"))}
             media={media}
             result={result}
             caps={caps}
             exporting={exporting}
+            recentFiles={recentFiles}
+            onOpenRecent={(p) => void loadSingleFile(p)}
+            updateInfo={updateInfo}
+            checkingUpdate={checkingUpdate}
+            onCheckUpdates={() => void checkForUpdates(caps.appVersion ?? "0.1.0", false)}
+            onOpenReleaseUrl={(url) => void handleOpenExternalUrl(url)}
             onClose={() => setBackstageOpen(false)}
             onOpenFile={handleOpenDialog}
-            onExport={handleExport}
+            onExport={(fmt) => void handleExport(fmt)}
             onOpenBatch={() => setActiveTab("lote")}
           />
         ) : (
@@ -482,9 +888,21 @@ export default function App() {
                   <CheckCircle2 size={15} />
                   {notice}
                 </span>
-                <button type="button" className="btn btn-ghost" onClick={() => setNotice(null)}>
-                  OK
-                </button>
+                <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  {lastExportPath ? (
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => void handleRevealPath(lastExportPath)}
+                    >
+                      <FolderOpen size={13} />
+                      {t.showInFolder}
+                    </button>
+                  ) : null}
+                  <button type="button" className="btn btn-ghost" onClick={() => setNotice(null)}>
+                    OK
+                  </button>
+                </div>
               </div>
             ) : null}
 
@@ -503,9 +921,9 @@ export default function App() {
               </div>
             ) : null}
 
-            {/* Active Batch View when Lote tab is selected */}
             {activeTab === "lote" ? (
               <BatchModal
+                lang={lang}
                 paths={batchPaths}
                 outputDir={batchOutputDir}
                 format={batchFormat}
@@ -519,9 +937,17 @@ export default function App() {
                 onRemoveFile={(p) =>
                   setBatchPaths((prev) => prev.filter((item) => item !== p))
                 }
+                onRevealPath={(p) => void handleRevealPath(p)}
+                watchStatus={watchStatus}
+                watchInputDir={watchInputDir}
+                watchOutputDir={watchOutputDir}
+                watchEvents={watchEvents}
+                onWatchPickInput={handleWatchPickInput}
+                onWatchPickOutput={handleWatchPickOutput}
+                onWatchStart={handleWatchStart}
+                onWatchStop={handleWatchStop}
               />
             ) : !media ? (
-              /* Empty Document Sheet (DropZone) */
               <section
                 className={`document-sheet dropzone ${isDragging ? "dragging" : ""}`}
                 aria-label="Zona para arrastrar archivos"
@@ -554,6 +980,16 @@ export default function App() {
                     type="button"
                     className="btn"
                     style={{ padding: "10px 18px", fontSize: 13 }}
+                    onClick={() => setRecorderOpen(true)}
+                    disabled={isInspecting}
+                  >
+                    <Mic size={16} />
+                    Grabar micrófono
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ padding: "10px 18px", fontSize: 13 }}
                     onClick={() => setActiveTab("lote")}
                     disabled={isInspecting}
                   >
@@ -573,30 +1009,28 @@ export default function App() {
                   <div className="welcome-step">
                     <span className="welcome-step-num">1</span>
                     <div>
-                      <strong>Carga tu archivo</strong>
-                      <small>Audio o video desde tu equipo, 100% local y privado.</small>
+                      <strong>Carga o graba</strong>
+                      <small>Audio, video o micrófono directo, 100% local y privado.</small>
                     </div>
                   </div>
                   <div className="welcome-step">
                     <span className="welcome-step-num">2</span>
                     <div>
-                      <strong>Elige un estilo</strong>
-                      <small>Podcast, YouTube, Radio o Natural desde la cinta Inicio.</small>
+                      <strong>Diagnóstico y estilo</strong>
+                      <small>Detectamos ruido, volumen y mic en 1 canal automáticamente.</small>
                     </div>
                   </div>
                   <div className="welcome-step">
                     <span className="welcome-step-num">3</span>
                     <div>
                       <strong>Compara y exporta</strong>
-                      <small>Alterna A/B con Tab y descarga en 24-bit listo para editar.</small>
+                      <small>Prueba tramos, alterna A/B con Tab/B y exporta en 6 formatos.</small>
                     </div>
                   </div>
                 </div>
               </section>
             ) : (
-              /* Active Studio Document Sheet */
               <div className="document-sheet studio-sheet">
-                {/* Friendly 3-Step Workflow Stepper */}
                 <ol className="workflow-stepper" aria-label="Pasos del flujo de estudio">
                   <li className={stepState >= 1 ? (stepState > 1 ? "done" : "current") : ""}>
                     <span className="ws-badge">{stepState > 1 ? <CheckCircle2 size={12} /> : "1"}</span>
@@ -612,7 +1046,76 @@ export default function App() {
                   </li>
                 </ol>
 
-                {optionsDirty ? (
+                {/* Smart Diagnosis Bar */}
+                {beforeDiag ? (
+                  <div className="diagnosis-bar" role="status">
+                    <div className="diagnosis-left">
+                      <span className="diag-score-pill">
+                        <Activity size={13} />
+                        {t.scoreLabel}: <strong>{beforeDiag.qualityScore}</strong>
+                        {afterDiag ? (
+                          <>
+                            {" → "}
+                            <strong className="diag-score-after">{afterDiag.qualityScore}/100</strong>
+                          </>
+                        ) : (
+                          "/100"
+                        )}
+                      </span>
+                      <span className="diag-snr">
+                        {t.snrLabel}: <strong>{beforeDiag.estimatedSnrDb.toFixed(0)} dB</strong>
+                        {afterDiag ? ` → ${afterDiag.estimatedSnrDb.toFixed(0)} dB` : ""}
+                      </span>
+                      {beforeDiag.issues.map((code) => (
+                        <span className="diag-issue-chip" key={code}>
+                          <AlertTriangle size={11} />
+                          {t.issues[code] ?? code}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="diagnosis-actions">
+                      {beforeDiag.singleChannelMic && !options.forceMono ? (
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={() => handleUpdateOptions({ forceMono: true })}
+                        >
+                          {t.fixMonoBtn}
+                        </button>
+                      ) : null}
+                      {options.preset !== beforeDiag.suggestedPreset && !result ? (
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => {
+                            const found = presets.find((p) => p.id === beforeDiag.suggestedPreset);
+                            if (found) handleSelectPreset(found);
+                          }}
+                        >
+                          <Sparkles size={12} />
+                          {t.applySuggested}: {presetNameById(beforeDiag.suggestedPreset)}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
+
+                {result?.isPreviewSegment ? (
+                  <div className="dirty-callout" role="status">
+                    <span className="dirty-callout-text">
+                      <Sparkles size={14} />
+                      <strong>{t.previewSegmentBadge}</strong> — estás escuchando solo el fragmento seleccionado.
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => void handleProcess(null)}
+                      disabled={isProcessing}
+                    >
+                      {t.processFullFile}
+                    </button>
+                  </div>
+                ) : optionsDirty ? (
                   <div className="dirty-callout" role="status">
                     <span className="dirty-callout-text">
                       <RefreshCw size={14} />
@@ -621,7 +1124,7 @@ export default function App() {
                     <button
                       type="button"
                       className="btn btn-primary"
-                      onClick={handleProcess}
+                      onClick={() => void handleProcess(null)}
                       disabled={isProcessing}
                     >
                       <Sparkles size={14} />
@@ -648,7 +1151,7 @@ export default function App() {
                   </div>
 
                   <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                    {result ? (
+                    {result && !result.isPreviewSegment ? (
                       <span className="ready-badge">
                         <CheckCircle2 size={13} />
                         Listo para editar
@@ -657,15 +1160,11 @@ export default function App() {
                     <button
                       type="button"
                       className="btn btn-primary"
-                      onClick={handleProcess}
+                      onClick={() => void handleProcess(null)}
                       disabled={isProcessing}
                     >
-                      {isProcessing ? (
-                        <Loader2 size={15} className="spin" />
-                      ) : (
-                        <Sparkles size={15} />
-                      )}
-                      {result ? "Reprocesar" : "Mejorar a Modo Estudio"}
+                      {isProcessing ? <Loader2 size={15} className="spin" /> : <Sparkles size={15} />}
+                      {result && !result.isPreviewSegment ? "Reprocesar" : "Mejorar a Modo Estudio"}
                     </button>
                   </div>
                 </div>
@@ -678,48 +1177,39 @@ export default function App() {
                   originalDuration={beforeStats?.durationSecs ?? media.stats.durationSecs}
                   studioDuration={afterStats?.durationSecs ?? null}
                   theme={theme}
+                  lang={lang}
+                  selection={selection}
+                  onSelectionChange={setSelection}
+                  onProcessSegment={() => {
+                    if (selection) void handleProcess(selection);
+                  }}
+                  isProcessing={isProcessing}
+                  isPreviewSegment={Boolean(result?.isPreviewSegment)}
                 />
 
-                {/* Sleek Studio Telemetry Strip (Before -> After) */}
                 <div className="telemetry-grid">
                   <div className="meter-box">
                     <div className="meter-title">Original (A)</div>
                     <div className="meter-metrics">
-                      <SuperTip
-                        title="Volumen percibido (LUFS)"
-                        description="Mide qué tan fuerte suena tu voz para el oído humano. Las plataformas suelen pedir entre -14 y -16 LUFS."
-                        placement="top"
-                      >
+                      <SuperTip title="Volumen percibido (LUFS)" description="Mide qué tan fuerte suena tu voz para el oído humano." placement="top">
                         <div>
                           <span>Volumen</span>
                           <strong>{beforeStats ? formatLufs(beforeStats.integratedLufs) : "—"}</strong>
                         </div>
                       </SuperTip>
-                      <SuperTip
-                        title="Pico real (dBTP)"
-                        description="El punto más alto de volumen del archivo. Si supera 0.0 dBTP puede sonar saturado o distorsionado."
-                        placement="top"
-                      >
+                      <SuperTip title="Pico real (dBTP)" description="El punto más alto de volumen del archivo." placement="top">
                         <div>
                           <span>Pico real</span>
                           <strong>{beforeStats ? formatDbtp(beforeStats.truePeakDbtp) : "—"}</strong>
                         </div>
                       </SuperTip>
-                      <SuperTip
-                        title="Duración original"
-                        description="Tiempo total de la grabación antes de recortar silencios (si activas esa opción)."
-                        placement="top"
-                      >
+                      <SuperTip title="Duración original" description="Tiempo total de la grabación." placement="top">
                         <div>
                           <span>Duración</span>
                           <strong>{beforeStats ? formatDuration(beforeStats.durationSecs) : "—"}</strong>
                         </div>
                       </SuperTip>
-                      <SuperTip
-                        title="Frecuencia original"
-                        description="Cantidad de muestras por segundo del archivo original. PandaVoice la estandariza a 48 kHz."
-                        placement="top"
-                      >
+                      <SuperTip title="Frecuencia original" description="PandaVoice estandariza la salida a 48 kHz." placement="top">
                         <div>
                           <span>Formato</span>
                           <strong>{beforeStats ? `${beforeStats.sampleRate / 1000} kHz` : "—"}</strong>
@@ -732,128 +1222,74 @@ export default function App() {
                     <div className="meter-title">
                       <span>Modo Estudio (B)</span>
                       {afterStats && afterStats.truePeakDbtp <= -0.95 ? (
-                        <SuperTip
-                          title="Protección anti-distorsión activa"
-                          description="El limitador True-Peak mantiene la señal por debajo de -1.0 dBTP para que nunca sature en YouTube, Spotify ni celulares."
-                          placement="top"
-                        >
-                          <span className="safe-peak-pill">
-                            <CheckCircle2 size={11} />
-                            Sin distorsión
-                          </span>
-                        </SuperTip>
+                        <span className="safe-peak-pill">
+                          <CheckCircle2 size={11} />
+                          Sin distorsión
+                        </span>
                       ) : afterStats ? (
                         <Sparkles size={12} />
                       ) : null}
                     </div>
                     <div className="meter-metrics">
-                      <SuperTip
-                        title="Volumen normalizado (LUFS)"
-                        description="Nivel final ajustado con estándar profesional EBU R128 para sonar consistente en cualquier plataforma."
-                        placement="top"
-                      >
-                        <div>
-                          <span>Volumen</span>
-                          <strong>{afterStats ? formatLufs(afterStats.integratedLufs) : "—"}</strong>
-                        </div>
-                      </SuperTip>
-                      <SuperTip
-                        title="Pico real final (dBTP)"
-                        description="Límite de seguridad de -1.0 dBTP para evitar saturación al subir a redes o convertir a MP3/AAC."
-                        placement="top"
-                      >
-                        <div>
-                          <span>Pico real</span>
-                          <strong>{afterStats ? formatDbtp(afterStats.truePeakDbtp) : "—"}</strong>
-                        </div>
-                      </SuperTip>
-                      <SuperTip
-                        title="Duración final"
-                        description="Si activaste «Recortar silencios», verás aquí cuánto tiempo se ahorró."
-                        placement="top"
-                      >
-                        <div>
-                          <span>Duración</span>
-                          <strong>{afterStats ? formatDuration(afterStats.durationSecs) : "—"}</strong>
-                        </div>
-                      </SuperTip>
-                      <SuperTip
-                        title="Formato de salida"
-                        description="48 kHz / 24-bit es el estándar profesional de video y podcast (Premiere, DaVinci, Final Cut, CapCut)."
-                        placement="top"
-                      >
-                        <div>
-                          <span>Salida</span>
-                          <strong>{afterStats ? "48 kHz / 24b" : "—"}</strong>
-                        </div>
-                      </SuperTip>
+                      <div>
+                        <span>Volumen</span>
+                        <strong>{afterStats ? formatLufs(afterStats.integratedLufs) : "—"}</strong>
+                      </div>
+                      <div>
+                        <span>Pico real</span>
+                        <strong>{afterStats ? formatDbtp(afterStats.truePeakDbtp) : "—"}</strong>
+                      </div>
+                      <div>
+                        <span>Duración</span>
+                        <strong>{afterStats ? formatDuration(afterStats.durationSecs) : "—"}</strong>
+                      </div>
+                      <div>
+                        <span>Salida</span>
+                        <strong>
+                          {afterStats
+                            ? `48 kHz · ${afterStats.channels === 1 ? "Mono" : "Estéreo"}`
+                            : "—"}
+                        </strong>
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                {result ? (
+                {result && !result.isPreviewSegment ? (
                   <div className="quick-export-bar">
-                    <SuperTip
-                      title="Ganancia automática aplicada"
-                      description="Cuantos decibelios (dB) se subió o bajó el volumen general después de limpiar el ruido para llegar a tu objetivo LUFS."
-                      placement="top"
-                    >
-                      <span className="quick-export-label">
-                        Ganancia aplicada:{" "}
-                        <strong>
-                          {result.appliedGainDb >= 0 ? "+" : ""}
-                          {result.appliedGainDb.toFixed(1)} dB
-                        </strong>
-                      </span>
-                    </SuperTip>
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                      <SuperTip
-                        title="Guardar WAV 24-bit"
-                        description="Máxima calidad sin pérdida para importar en tu editor de video."
-                        placement="top"
-                      >
-                        <button
-                          type="button"
-                          className="btn"
-                          disabled={Boolean(exporting)}
-                          onClick={() => handleExport("wav24")}
-                        >
-                          <Download size={14} />
-                          WAV 24-bit
-                        </button>
-                      </SuperTip>
+                    <span className="quick-export-label">
+                      Ganancia aplicada:{" "}
+                      <strong>
+                        {result.appliedGainDb >= 0 ? "+" : ""}
+                        {result.appliedGainDb.toFixed(1)} dB
+                      </strong>
+                    </span>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      <button type="button" className="btn" disabled={Boolean(exporting)} onClick={() => void handleExport("wav24")}>
+                        <Download size={14} /> WAV 24b
+                      </button>
+                      <button type="button" className="btn" disabled={Boolean(exporting)} onClick={() => void handleExport("wav16_44k")}>
+                        <Download size={14} /> WAV 16b
+                      </button>
+                      <button type="button" className="btn" disabled={!caps.ffmpegAvailable || Boolean(exporting)} onClick={() => void handleExport("mp3")}>
+                        <FileAudio size={14} /> MP3
+                      </button>
+                      <button type="button" className="btn" disabled={!caps.ffmpegAvailable || Boolean(exporting)} onClick={() => void handleExport("flac")}>
+                        <FileAudio size={14} /> FLAC
+                      </button>
+                      <button type="button" className="btn" disabled={!caps.ffmpegAvailable || Boolean(exporting)} onClick={() => void handleExport("m4a")}>
+                        <FileAudio size={14} /> M4A
+                      </button>
                       {media.isVideo ? (
-                        <SuperTip
-                          title="Exportar video listo"
-                          description="Conserva la imagen original intacta y reemplaza solo el audio en segundos."
-                          placement="top"
-                        >
-                          <button
-                            type="button"
-                            className="btn btn-primary"
-                            disabled={!caps.ffmpegAvailable || Boolean(exporting)}
-                            onClick={() => handleExport("video_remux")}
-                          >
-                            <Film size={14} />
-                            Video con Audio Mejorado
-                          </button>
-                        </SuperTip>
-                      ) : null}
-                      <SuperTip
-                        title="Guardar MP3 320 kbps"
-                        description="Versión ligera universal para compartir rápido o subir a plataformas."
-                        placement="top"
-                      >
                         <button
                           type="button"
-                          className="btn"
+                          className="btn btn-primary"
                           disabled={!caps.ffmpegAvailable || Boolean(exporting)}
-                          onClick={() => handleExport("mp3")}
+                          onClick={() => void handleExport("video_remux")}
                         >
-                          <FileAudio size={14} />
-                          MP3 320 kbps
+                          <Film size={14} /> Video + Audio
                         </button>
-                      </SuperTip>
+                      ) : null}
                     </div>
                   </div>
                 ) : null}
@@ -863,7 +1299,59 @@ export default function App() {
         )}
       </div>
 
-      {/* Classic Office 2010 Bottom Status Bar */}
+      {/* Inline Save Custom Preset Modal */}
+      {savePresetModalOpen ? (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Guardar preset personalizado">
+          <div className="modal-card" style={{ maxWidth: 400 }}>
+            <div className="modal-header">
+              <div>
+                <h3>Guardar preset personalizado</h3>
+                <p>Se guardará en la galería de Inicio con tus ajustes actuales.</p>
+              </div>
+            </div>
+            <div style={{ padding: "14px 18px" }}>
+              <input
+                type="text"
+                className="preset-name-input"
+                placeholder="Ej. Mi mic podcast"
+                value={newPresetName}
+                onChange={(e) => setNewPresetName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleConfirmSavePreset();
+                  if (e.key === "Escape") setSavePresetModalOpen(false);
+                }}
+                autoFocus
+              />
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn" onClick={() => setSavePresetModalOpen(false)}>
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={handleConfirmSavePreset}
+                disabled={!newPresetName.trim()}
+              >
+                Guardar
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Microphone Recorder Modal */}
+      {recorderOpen ? (
+        <MicRecorderModal
+          lang={lang}
+          onClose={() => setRecorderOpen(false)}
+          onRecorded={(wavPath) => {
+            setRecorderOpen(false);
+            void loadSingleFile(wavPath);
+          }}
+        />
+      ) : null}
+
       <footer className="office-statusbar" role="status" aria-live="polite">
         <div className="sb-left">
           <span className="sb-item sb-strong">{statusText}</span>
@@ -878,33 +1366,21 @@ export default function App() {
         </div>
         <div className="sb-right">
           {beforeStats ? (
-            <SuperTip
-              title="Comparación de volumen (LUFS)"
-              description="Muestra el volumen original (izquierda) y el volumen normalizado tras procesar (derecha)."
-              placement="top"
-            >
-              <span className="sb-item">
-                {formatLufs(beforeStats.integratedLufs)}
-                {afterStats ? ` → ${formatLufs(afterStats.integratedLufs)}` : ""}
-              </span>
-            </SuperTip>
+            <span className="sb-item">
+              {formatLufs(beforeStats.integratedLufs)}
+              {afterStats ? ` → ${formatLufs(afterStats.integratedLufs)}` : ""}
+            </span>
           ) : null}
           {afterStats ? (
             <>
               <span className="sb-sep" />
-              <SuperTip
-                title="Pico real de seguridad (dBTP)"
-                description="Valores por debajo de -1.0 dBTP garantizan que el audio no distorsione en ninguna plataforma."
-                placement="top"
-              >
-                <span className="sb-item">{formatDbtp(afterStats.truePeakDbtp)}</span>
-              </SuperTip>
+              <span className="sb-item">{formatDbtp(afterStats.truePeakDbtp)}</span>
             </>
           ) : null}
           <span className="sb-sep" />
           <span className="sb-item">v{caps.appVersion ?? "0.1.0"}</span>
           <span className="sb-sep" />
-          <span className="sb-item">Espacio: Play · Tab: A/B</span>
+          <span className="sb-item">Espacio: Play · Tab/B: A/B</span>
         </div>
       </footer>
     </div>

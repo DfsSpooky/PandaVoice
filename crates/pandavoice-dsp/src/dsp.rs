@@ -152,6 +152,219 @@ pub fn remove_dc_and_hpf(channels: &mut [Vec<f32>], sample_rate: u32, cutoff_hz:
     }
 }
 
+/// Smartly unifies stereo channels into mono.
+/// If one channel is > 18 dB louder than the other (common when recording a mono mic
+/// into a stereo interface input), keeps the active channel directly without halving gain.
+pub fn unify_mono_smart(channels: &mut Vec<Vec<f32>>) {
+    if channels.len() <= 1 {
+        return;
+    }
+    let len = channels[0].len().min(channels[1].len());
+    if len == 0 {
+        channels.truncate(1);
+        return;
+    }
+
+    let rms = |ch: &[f32]| -> f32 {
+        let sum_sq: f64 = ch.iter().take(len).map(|&s| (s as f64) * (s as f64)).sum();
+        (sum_sq / len as f64).sqrt() as f32
+    };
+
+    let l_db = lin_to_db(rms(&channels[0]));
+    let r_db = lin_to_db(rms(&channels[1]));
+
+    let mono = if l_db - r_db > 18.0 {
+        channels[0][..len].to_vec()
+    } else if r_db - l_db > 18.0 {
+        channels[1][..len].to_vec()
+    } else {
+        (0..len)
+            .map(|i| 0.5 * (channels[0][i] + channels[1][i]))
+            .collect()
+    };
+
+    channels.clear();
+    channels.push(mono);
+}
+
+/// Dynamic plosive ("P/B") suppression and gentle high-frequency mouth-click repair.
+pub fn deplosive_and_declick(channels: &mut [Vec<f32>], sample_rate: u32, strength: f32) {
+    let strength = strength.clamp(0.0, 1.0);
+    if channels.is_empty() || channels[0].is_empty() || strength <= 0.01 {
+        return;
+    }
+
+    let len = channels[0].len();
+    let num_ch = channels.len();
+
+    // 1. Dynamic De-Plosive (75 Hz sub-thump detector vs 450 Hz vocal reference)
+    let mut sub_filters: Vec<Biquad> = (0..num_ch)
+        .map(|_| Biquad::bandpass(sample_rate, 75.0, 0.8))
+        .collect();
+    let mut ref_filters: Vec<Biquad> = (0..num_ch)
+        .map(|_| Biquad::bandpass(sample_rate, 450.0, 0.7))
+        .collect();
+    let mut cut_filters: Vec<Biquad> = (0..num_ch)
+        .map(|_| Biquad::highpass(sample_rate, 160.0, std::f64::consts::FRAC_1_SQRT_2))
+        .collect();
+
+    let att = (-1.0 / (0.003 * sample_rate as f32)).exp();
+    let rel = (-1.0 / (0.060 * sample_rate as f32)).exp();
+    let max_mix = 0.85 * strength;
+
+    let mut sub_env = 0.0f32;
+    let mut ref_env = 0.0f32;
+    let mut mix = 0.0f32;
+
+    for i in 0..len {
+        let mut sub_max = 0.0f32;
+        let mut ref_max = 0.0f32;
+        for c in 0..num_ch {
+            let s = channels[c][i];
+            let sub = sub_filters[c].process(s).abs();
+            let rf = ref_filters[c].process(s).abs();
+            if sub > sub_max {
+                sub_max = sub;
+            }
+            if rf > ref_max {
+                ref_max = rf;
+            }
+        }
+        let sc = if sub_max > sub_env { att } else { rel };
+        sub_env = sc * sub_env + (1.0 - sc) * sub_max;
+        let rc = if ref_max > ref_env { att } else { rel };
+        ref_env = rc * ref_env + (1.0 - rc) * ref_max;
+
+        let sub_db = lin_to_db(sub_env);
+        let ref_db = lin_to_db(ref_env);
+        let target_mix = if sub_db > -34.0 && (sub_db - ref_db) > -2.0 {
+            (((sub_db - ref_db) + 2.0) / 10.0).clamp(0.0, 1.0) * max_mix
+        } else {
+            0.0
+        };
+        let mc = if target_mix > mix { att } else { rel };
+        mix = mc * mix + (1.0 - mc) * target_mix;
+
+        for c in 0..num_ch {
+            let dry = channels[c][i];
+            let cut = cut_filters[c].process(dry);
+            channels[c][i] = dry * (1.0 - mix) + cut * mix;
+        }
+    }
+
+    // 2. Gentle impulse De-Click (repair ultra-short mouth/lip ticks)
+    let diff_coeff = (-1.0 / (0.008 * sample_rate as f32)).exp();
+    let blend = 0.85 * strength;
+    for ch in channels.iter_mut() {
+        if ch.len() < 4 {
+            continue;
+        }
+        let mut floor = 0.002f32;
+        for i in 1..ch.len() - 1 {
+            let prev = ch[i - 1];
+            let curr = ch[i];
+            let next = ch[i + 1];
+            let interp = 0.5 * (prev + next);
+            let dev = (curr - interp).abs();
+            if dev > floor * 8.0 && dev > 0.04 {
+                ch[i] = curr * (1.0 - blend) + interp * blend;
+            } else {
+                floor = diff_coeff * floor + (1.0 - diff_coeff) * dev.max(0.001);
+            }
+        }
+    }
+}
+
+/// Automatic phrase-level vocal rider: evens out speaker distance variations on speech
+/// frames while returning smoothly to 0 dB during silence so noise floors aren't pumped.
+pub fn vocal_rider(
+    channels: &mut [Vec<f32>],
+    vad_probs: &[f32],
+    frame_size: usize,
+    sample_rate: u32,
+    strength: f32,
+) {
+    let strength = strength.clamp(0.0, 1.0);
+    if channels.is_empty() || channels[0].is_empty() || strength <= 0.01 {
+        return;
+    }
+
+    let len = channels[0].len();
+    let num_ch = channels.len();
+    let blk = ((0.050 * sample_rate as f32).round() as usize).max(256);
+
+    // Measure average RMS over active speech blocks.
+    let mut active_dbs: Vec<f32> = Vec::new();
+    let mut pos = 0usize;
+    while pos < len {
+        let end = (pos + blk).min(len);
+        let mid = (pos + end) / 2;
+        let vad = if !vad_probs.is_empty() && frame_size > 0 {
+            vad_probs[(mid / frame_size).min(vad_probs.len() - 1)]
+        } else {
+            1.0
+        };
+        let mut sq_sum = 0.0f64;
+        let count = ((end - pos) * num_ch).max(1) as f64;
+        for ch in channels.iter() {
+            for &s in &ch[pos..end] {
+                sq_sum += (s as f64) * (s as f64);
+            }
+        }
+        let rms_db = lin_to_db((sq_sum / count).sqrt() as f32);
+        if vad >= 0.45 && rms_db > -48.0 {
+            active_dbs.push(rms_db);
+        }
+        pos = end;
+    }
+
+    if active_dbs.len() < 2 {
+        return;
+    }
+    active_dbs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let target_db = active_dbs[active_dbs.len() / 2];
+
+    let max_ride_db = 7.5 * strength;
+    let rms_coeff = (-1.0 / (0.120 * sample_rate as f32)).exp();
+    let gain_coeff = (-1.0 / (0.300 * sample_rate as f32)).exp();
+
+    let mut env_sq = db_to_lin(target_db).powi(2);
+    let mut gain_db = 0.0f32;
+
+    for i in 0..len {
+        let mut sq_max = 0.0f32;
+        for ch in channels.iter() {
+            let sq = ch[i] * ch[i];
+            if sq > sq_max {
+                sq_max = sq;
+            }
+        }
+        let vad = if !vad_probs.is_empty() && frame_size > 0 {
+            vad_probs[(i / frame_size).min(vad_probs.len() - 1)]
+        } else {
+            1.0
+        };
+
+        let target_gain_db = if vad >= 0.45 {
+            env_sq = rms_coeff * env_sq + (1.0 - rms_coeff) * sq_max;
+            let cur_db = lin_to_db(env_sq.sqrt());
+            if cur_db > -48.0 {
+                ((target_db - cur_db) * strength).clamp(-max_ride_db, max_ride_db)
+            } else {
+                0.0
+            }
+        } else {
+            0.0
+        };
+
+        gain_db = gain_coeff * gain_db + (1.0 - gain_coeff) * target_gain_db;
+        let g = db_to_lin(gain_db);
+        for ch in channels.iter_mut().take(num_ch) {
+            ch[i] *= g;
+        }
+    }
+}
+
 /// Smooth VAD + RMS guided soft expander/gate to tighten pauses without harsh chopping.
 pub fn vad_soft_gate(
     channels: &mut [Vec<f32>],

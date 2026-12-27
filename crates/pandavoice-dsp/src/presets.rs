@@ -20,6 +20,14 @@ pub struct PresetInfo {
     pub defaults: ProcessingOptions,
 }
 
+fn default_vocal_rider() -> f32 {
+    0.45
+}
+
+fn default_deplosive() -> f32 {
+    0.50
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProcessingOptions {
@@ -40,6 +48,21 @@ pub struct ProcessingOptions {
     pub warmth_db: f32,
     /// Extra user trim for vocal presence/clarity in dB (-6.0 ..= +6.0)
     pub clarity_db: f32,
+    /// Unify stereo input to mono smartly (fixes single-channel mic recordings)
+    #[serde(default)]
+    pub force_mono: bool,
+    /// Automatic phrase-level vocal leveler (0.0 ..= 1.0)
+    #[serde(default = "default_vocal_rider")]
+    pub vocal_rider_strength: f32,
+    /// Dynamic plosive/pop and click reduction (0.0 ..= 1.0)
+    #[serde(default = "default_deplosive")]
+    pub deplosive_strength: f32,
+    /// Optional start time (seconds) for quick segment preview
+    #[serde(default)]
+    pub preview_start_secs: Option<f32>,
+    /// Optional end time (seconds) for quick segment preview
+    #[serde(default)]
+    pub preview_end_secs: Option<f32>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -129,6 +152,11 @@ impl ProcessingOptions {
                 deesser_strength: 0.55,
                 warmth_db: 0.0,
                 clarity_db: 0.0,
+                force_mono: false,
+                vocal_rider_strength: 0.50,
+                deplosive_strength: 0.55,
+                preview_start_secs: None,
+                preview_end_secs: None,
             },
             StudioPreset::YoutubeCrisp => Self {
                 preset,
@@ -140,6 +168,11 @@ impl ProcessingOptions {
                 deesser_strength: 0.65,
                 warmth_db: 0.0,
                 clarity_db: 0.0,
+                force_mono: false,
+                vocal_rider_strength: 0.55,
+                deplosive_strength: 0.55,
+                preview_start_secs: None,
+                preview_end_secs: None,
             },
             StudioPreset::BroadcastRadio => Self {
                 preset,
@@ -151,6 +184,11 @@ impl ProcessingOptions {
                 deesser_strength: 0.7,
                 warmth_db: 0.5,
                 clarity_db: 0.5,
+                force_mono: false,
+                vocal_rider_strength: 0.65,
+                deplosive_strength: 0.60,
+                preview_start_secs: None,
+                preview_end_secs: None,
             },
             StudioPreset::NaturalClean => Self {
                 preset,
@@ -162,6 +200,11 @@ impl ProcessingOptions {
                 deesser_strength: 0.4,
                 warmth_db: 0.0,
                 clarity_db: 0.0,
+                force_mono: false,
+                vocal_rider_strength: 0.25,
+                deplosive_strength: 0.35,
+                preview_start_secs: None,
+                preview_end_secs: None,
             },
         }
     }
@@ -177,6 +220,11 @@ impl ProcessingOptions {
             deesser_strength: self.deesser_strength.clamp(0.0, 1.0),
             warmth_db: self.warmth_db.clamp(-6.0, 6.0),
             clarity_db: self.clarity_db.clamp(-6.0, 6.0),
+            force_mono: self.force_mono,
+            vocal_rider_strength: self.vocal_rider_strength.clamp(0.0, 1.0),
+            deplosive_strength: self.deplosive_strength.clamp(0.0, 1.0),
+            preview_start_secs: self.preview_start_secs.filter(|v| v.is_finite() && *v >= 0.0),
+            preview_end_secs: self.preview_end_secs.filter(|v| v.is_finite() && *v > 0.0),
         }
     }
 }

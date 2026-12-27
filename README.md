@@ -9,7 +9,7 @@
 [![CI (macOS y Windows)](https://github.com/DfsSpooky/PandaVoice/actions/workflows/ci.yml/badge.svg)](https://github.com/DfsSpooky/PandaVoice/actions/workflows/ci.yml)
 [![Último Release](https://img.shields.io/github/v/release/DfsSpooky/PandaVoice?label=release&color=0ea5e9)](https://github.com/DfsSpooky/PandaVoice/releases/latest)
 [![Descargas](https://img.shields.io/github/downloads/DfsSpooky/PandaVoice/total?label=descargas&color=10b981)](https://github.com/DfsSpooky/PandaVoice/releases)
-![Plataformas](https://img.shields.io/badge/plataformas-macOS%20%7C%20Windows-1f2937)
+![Plataformas](https://img.shields.io/badge/plataformas-macOS%20%7C%20Windows%20%7C%20Linux-1f2937)
 ![Rust](https://img.shields.io/badge/motor-Rust%20DSP-dea584?logo=rust&logoColor=white)
 ![Tauri v2](https://img.shields.io/badge/app-Tauri%20v2-24c8db?logo=tauri&logoColor=white)
 ![React 19](https://img.shields.io/badge/UI-React%2019-61dafb?logo=react&logoColor=111827)
@@ -38,7 +38,8 @@ Descarga la versión más reciente desde **[GitHub Releases](https://github.com/
 | :--- | :--- | :--- |
 | **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | `...aarch64.dmg` |
 | **macOS** | Intel (x86_64) | `...x64.dmg` |
-| **Windows** | 64-bit (x64) | `....msi` o `...-setup.exe` |
+| **Windows** | 64-bit (x64) | `...-setup.exe` o `....msi` |
+| **Linux** | 64-bit (x86_64) | `....AppImage` o `....deb` |
 
 <details>
 <summary><b>ℹ️ Primer inicio (macOS Gatekeeper / Windows SmartScreen) y FFmpeg integrado</b></summary>
@@ -57,13 +58,15 @@ Los instaladores oficiales de **macOS (Apple Silicon e Intel)** y **Windows 64-b
 
 ## 🚀 Características principales
 
-- **Interfaz en cinta estilo Microsoft Office 2010:** navegación rápida por pestañas (**Inicio**, **Limpieza IA**, **Mastering**, **Exportar**, **Lote**) y menú **Archivo** (Backstage).
-- **Dos temas incluidos:** **Obsidian 2010** (oscuro tipo estudio) y **Silver 2010** (plateado azulado clásico).
-- **SuperTips enriquecidos en español:** pasa el cursor sobre cualquier botón o control para ver qué hace y cuándo usarlo.
-- **Comparador A/B en vivo con forma de onda:** escucha **Original (A)** vs **Estudio (B)** al instante, con transición suave sin clics y medidores integrados de `LUFS` y `dBTP`.
-- **Procesamiento por lotes (Batch):** mejora varios archivos seguidos con un solo clic y guárdalos en una carpeta de salida.
-- **Drag & Drop nativo:** arrastra audios o videos directamente a la ventana; en videos puedes reemplazar solo el audio sin re-renderizar (`-c:v copy`).
-- **Control fino en tiempo real:** intensidad global, anti-ruido IA, de-reverb, recorte de silencios largos, de-esser, calidez, claridad y volumen objetivo (`-14` / `-16` / `-18 LUFS`).
+- **Interfaz en cinta estilo Microsoft Office 2010:** navegación por pestañas (**Inicio**, **Limpieza IA**, **Mastering**, **Exportar**, **Lote**) y menú **Archivo** (Backstage).
+- **Dos temas + bilingüe:** **Obsidian 2010** / **Silver 2010** e idioma **Español / Inglés (`ES / EN`)**.
+- **Diagnóstico inteligente y corrección Mono:** al abrir un archivo calcula puntuación de calidad, SNR, saturación y detecta micrófonos grabados en un solo canal con botón **Corregir a Mono** en 1 clic.
+- **Comparador A/B en vivo y prueba de tramo rápido:** selecciona un fragmento (`Tramo 12 s` o `Shift + arrastrar` en la onda) para probar presets en segundos y alterna **A / B** con `Tab` o `B`.
+- **Grabador directo de micrófono (`Ctrl/⌘ + R`):** graba con medidor VU en vivo y pásalo directo a Modo Estudio.
+- **Presets personalizados (`.json`):** guarda, usa, importa y exporta tus propios ajustes.
+- **Procesamiento por lotes y Carpeta Vigilada (*Watch Folder*):** automatiza carpetas completas en segundo plano y abre la carpeta destino en 1 clic.
+- **Verificador de actualizaciones y «Abrir con PandaVoice»:** detecta nuevos Releases en GitHub y registra formatos de audio/video en el sistema.
+- **Atajos de estudio:** `Espacio` (Play/Pausa), `Tab`/`B` (A/B), `Ctrl/⌘+O` (Abrir), `Ctrl/⌘+Enter` (Mejorar), `Ctrl/⌘+S` (WAV 24-bit), `Ctrl/⌘+R` (Grabar).
 
 ---
 
@@ -110,8 +113,8 @@ flowchart LR
 | :--- | :--- | :--- |
 | **Entrada — Audio** | `WAV`, `MP3`, `M4A` / `AAC`, `FLAC`, `OGG`, `AIFF`, `OPUS` | Nativo en Rust (`symphonia`) |
 | **Entrada — Video** | `MP4`, `MOV`, `MKV`, `WEBM`, `M4V`, `AVI` | FFmpeg *(incluido en instaladores)* |
-| **Salida — Estudio** | `WAV` 48 kHz / 24-bit | Nativo en Rust (`hound`) |
-| **Salida — Comprimida** | `MP3` 320 kbps | FFmpeg *(incluido en instaladores)* |
+| **Salida — Estudio** | `WAV` 48 kHz / 24-bit y `WAV` 44.1 kHz / 16-bit | Nativo en Rust (`hound`) |
+| **Salida — Comprimida / Lossless** | `MP3` 320 kbps, `FLAC`, `M4A` / `AAC` 256 kbps | FFmpeg *(incluido en instaladores)* |
 | **Salida — Video remux** | Mantiene video original intacto (`-c:v copy`) + audio mejorado | FFmpeg *(incluido en instaladores)* |
 
 ---

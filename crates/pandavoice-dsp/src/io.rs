@@ -389,6 +389,19 @@ pub fn write_wav_16bit(path: &Path, buffer: &AudioBuffer) -> Result<(), DspError
     Ok(())
 }
 
+pub fn write_wav_16bit_44k(path: &Path, buffer: &AudioBuffer) -> Result<(), DspError> {
+    let target_sr = 44_100u32;
+    if buffer.sample_rate == target_sr {
+        return write_wav_16bit(path, buffer);
+    }
+    let resampled = crate::resample::resample_channels(&buffer.channels, buffer.sample_rate, target_sr);
+    let buf44 = AudioBuffer {
+        channels: resampled,
+        sample_rate: target_sr,
+    };
+    write_wav_16bit(path, &buf44)
+}
+
 pub fn export_mp3(wav_path: &Path, out_path: &Path) -> Result<(), DspError> {
     if !ffmpeg_available() {
         return Err(DspError::FfmpegMissing);
@@ -403,6 +416,42 @@ pub fn export_mp3(wav_path: &Path, out_path: &Path) -> Result<(), DspError> {
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(DspError::Encode(format!("Error exportando MP3: {stderr}")));
+    }
+    Ok(())
+}
+
+pub fn export_flac(wav_path: &Path, out_path: &Path) -> Result<(), DspError> {
+    if !ffmpeg_available() {
+        return Err(DspError::FfmpegMissing);
+    }
+    let output = ffmpeg_command()
+        .args(["-y", "-loglevel", "error", "-i"])
+        .arg(wav_path)
+        .args(["-c:a", "flac", "-compression_level", "5"])
+        .arg(out_path)
+        .output()?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(DspError::Encode(format!("Error exportando FLAC: {stderr}")));
+    }
+    Ok(())
+}
+
+pub fn export_m4a(wav_path: &Path, out_path: &Path) -> Result<(), DspError> {
+    if !ffmpeg_available() {
+        return Err(DspError::FfmpegMissing);
+    }
+    let output = ffmpeg_command()
+        .args(["-y", "-loglevel", "error", "-i"])
+        .arg(wav_path)
+        .args(["-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart"])
+        .arg(out_path)
+        .output()?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(DspError::Encode(format!("Error exportando M4A/AAC: {stderr}")));
     }
     Ok(())
 }

@@ -1,4 +1,4 @@
-name: CI (macOS y Windows)
+name: CI (macOS, Windows y Linux)
 
 on:
   push:
@@ -20,12 +20,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-latest, windows-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
 
     steps:
       - name: Checkout del repositorio
         uses: actions/checkout@v4
+
+      - name: Instalar dependencias de sistema (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
       - name: Configurar Node.js 20
         uses: actions/setup-node@v4

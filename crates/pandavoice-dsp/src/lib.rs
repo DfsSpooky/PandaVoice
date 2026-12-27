@@ -9,10 +9,10 @@ pub mod silence;
 use thiserror::Error;
 
 pub use io::{
-    decode_media, export_mp3, ffmpeg_available, is_video_extension, remux_video_with_audio,
-    write_wav_16bit, write_wav_24bit, AudioBuffer,
+    decode_media, export_flac, export_m4a, export_mp3, ffmpeg_available, is_video_extension,
+    remux_video_with_audio, write_wav_16bit, write_wav_16bit_44k, write_wav_24bit, AudioBuffer,
 };
-pub use loudness::{measure_stats, AudioStats};
+pub use loudness::{diagnose_audio, measure_stats, AudioDiagnosis, AudioStats};
 pub use presets::{all_presets, PresetInfo, ProcessingOptions, StudioPreset};
 
 pub const STUDIO_SAMPLE_RATE: u32 = 48_000;
@@ -34,9 +34,12 @@ pub struct ProcessedAudio {
     pub buffer: AudioBuffer,
     pub before_stats: AudioStats,
     pub after_stats: AudioStats,
+    pub before_diagnosis: AudioDiagnosis,
+    pub after_diagnosis: AudioDiagnosis,
     pub before_waveform: Vec<f32>,
     pub after_waveform: Vec<f32>,
     pub applied_gain_db: f32,
+    pub is_preview_segment: bool,
 }
 
 /// Computes normalized peak envelope bars (`0.0 ..= 1.0`) for crisp waveform rendering.
@@ -89,16 +92,37 @@ pub fn process_buffer(
     let opts = options.clamped();
     let profile = opts.preset.eq_profile();
 
+    // Optional quick preview segment slicing (in seconds).
+    let (working_channels, is_preview_segment) = match (opts.preview_start_secs, opts.preview_end_secs) {
+        (Some(start_s), Some(end_s)) if end_s > start_s + 0.5 && input.sample_rate > 0 => {
+            let total_len = input.len();
+            let start_idx = ((start_s * input.sample_rate as f32).round() as usize).min(total_len.saturating_sub(1));
+            let end_idx = ((end_s * input.sample_rate as f32).round() as usize).min(total_len);
+            if end_idx > start_idx + (input.sample_rate as usize / 2) {
+                let sliced: Vec<Vec<f32>> = input
+                    .channels
+                    .iter()
+                    .map(|ch| ch[start_idx..end_idx.min(ch.len())].to_vec())
+                    .collect();
+                (sliced, true)
+            } else {
+                (input.channels.clone(), false)
+            }
+        }
+        _ => (input.channels.clone(), false),
+    };
+
     progress("Analizando audio original", 6);
-    let before_stats = measure_stats(&input.channels, input.sample_rate);
-    let before_waveform = build_waveform_peaks(&input.channels, 280);
+    let before_stats = measure_stats(&working_channels, input.sample_rate);
+    let before_diagnosis = loudness::diagnose_audio(&working_channels, input.sample_rate, &before_stats);
+    let before_waveform = build_waveform_peaks(&working_channels, 280);
 
     // Stage 1: Resample cleanly to 48 kHz studio standard.
     progress("Preparando audio a 48 kHz", 14);
     let mut channels = if input.sample_rate != STUDIO_SAMPLE_RATE {
-        resample::resample_channels(&input.channels, input.sample_rate, STUDIO_SAMPLE_RATE)
+        resample::resample_channels(&working_channels, input.sample_rate, STUDIO_SAMPLE_RATE)
     } else {
-        input.channels.clone()
+        working_channels
     };
 
     // Sanitize any non-finite samples from malformed input files.
@@ -110,11 +134,25 @@ pub fn process_buffer(
         }
     }
 
-    // Keep an aligned copy of the dry 48 kHz signal (before trimming) for global intensity blend.
-    // Note: if trim_silences is enabled we run denoise first so VAD drives trimming accurately.
+    // Optional smart mono unification (fixes single-channel mic on stereo interface).
+    if opts.force_mono && channels.len() > 1 {
+        progress("Unificando canal a Mono inteligente", 18);
+        dsp::unify_mono_smart(&mut channels);
+    }
+
     // Stage 2: DC block + High-pass filter (removes table bumps & sub-rumble).
     progress("Eliminando retumbes y golpes graves", 22);
     dsp::remove_dc_and_hpf(&mut channels, STUDIO_SAMPLE_RATE, profile.hpf_hz);
+
+    // Stage 2b: De-plosive & gentle mouth-click repair.
+    if opts.deplosive_strength > 0.01 && opts.intensity > 0.01 {
+        progress("Reduciendo golpes de aire y clics (De-Plosive)", 26);
+        dsp::deplosive_and_declick(
+            &mut channels,
+            STUDIO_SAMPLE_RATE,
+            opts.deplosive_strength * opts.intensity,
+        );
+    }
 
     // Stage 3: Neural RNNoise denoising + VAD extraction.
     // Apply denoise_strength cleanly without diluting it with global intensity,
@@ -148,8 +186,8 @@ pub fn process_buffer(
         );
     }
 
-    // Stage 6: Soft VAD gate + dynamic de-esser + 4-band studio EQ + vocal compressor.
-    progress("Aplicando EQ y compresión de estudio", 80);
+    // Stage 6: Soft VAD gate + Vocal Rider + dynamic de-esser + 4-band studio EQ + vocal compressor.
+    progress("Nivelando voz y aplicando EQ/compresión", 80);
     dsp::vad_soft_gate(
         &mut channels,
         &vad_probs,
@@ -162,6 +200,15 @@ pub fn process_buffer(
             opts.intensity
         },
     );
+    if opts.vocal_rider_strength > 0.01 && opts.intensity > 0.01 {
+        dsp::vocal_rider(
+            &mut channels,
+            &vad_probs,
+            denoise::RNNOISE_FRAME_SIZE,
+            STUDIO_SAMPLE_RATE,
+            opts.vocal_rider_strength * opts.intensity,
+        );
+    }
     dsp::deesser(
         &mut channels,
         STUDIO_SAMPLE_RATE,
@@ -197,6 +244,7 @@ pub fn process_buffer(
         after_stats = measure_stats(&channels, STUDIO_SAMPLE_RATE);
     }
 
+    let after_diagnosis = loudness::diagnose_audio(&channels, STUDIO_SAMPLE_RATE, &after_stats);
     let after_waveform = build_waveform_peaks(&channels, 280);
     progress("¡Listo en Modo Estudio!", 100);
 
@@ -207,9 +255,12 @@ pub fn process_buffer(
         },
         before_stats,
         after_stats,
+        before_diagnosis,
+        after_diagnosis,
         before_waveform,
         after_waveform,
         applied_gain_db,
+        is_preview_segment,
     })
 }
 
@@ -438,6 +489,90 @@ mod tests {
             res.after_stats.duration_secs < res.before_stats.duration_secs - 0.8,
             "expected shorter duration: before={} after={}",
             res.before_stats.duration_secs,
+            res.after_stats.duration_secs
+        );
+    }
+
+    #[test]
+    fn unify_mono_smart_recovers_single_channel_mic() {
+        let sr = 48_000;
+        let left = sine(440.0, sr, 0.25, 0.4);
+        let right = vec![0.0f32; left.len()];
+        let mut ch = vec![left.clone(), right];
+        dsp::unify_mono_smart(&mut ch);
+        assert_eq!(ch.len(), 1);
+        let peak = ch[0].iter().fold(0.0f32, |m, &x| m.max(x.abs()));
+        assert!(peak > 0.35, "expected active channel preserved without halving, got {peak}");
+    }
+
+    #[test]
+    fn deplosive_and_declick_repairs_spike_and_preserves_finite_output() {
+        let sr = 48_000;
+        let mut sig = sine(320.0, sr, 0.4, 0.12);
+        // Inject sharp mouth click impulse
+        sig[5000] = 0.85;
+        let mut ch = vec![sig];
+        dsp::deplosive_and_declick(&mut ch, sr, 0.9);
+        assert!(ch[0].iter().all(|s| s.is_finite()));
+        assert!(ch[0][5000].abs() < 0.45, "click spike not attenuated: {}", ch[0][5000]);
+    }
+
+    #[test]
+    fn vocal_rider_balances_quiet_and_loud_phrases() {
+        let sr = 48_000;
+        let frame_size = denoise::RNNOISE_FRAME_SIZE;
+        let frames_per_seg = 120usize; // 1.2 s
+        let seg_len = frames_per_seg * frame_size;
+        let mut sig = Vec::with_capacity(seg_len * 2);
+        for i in 0..seg_len {
+            let t = i as f32 / sr as f32;
+            sig.push(0.03 * (2.0 * PI * 300.0 * t).sin());
+        }
+        for i in 0..seg_len {
+            let t = i as f32 / sr as f32;
+            sig.push(0.25 * (2.0 * PI * 300.0 * t).sin());
+        }
+        let vad = vec![0.95f32; frames_per_seg * 2];
+        let mut ch = vec![sig];
+        let rms = |xs: &[f32]| (xs.iter().map(|s| s * s).sum::<f32>() / xs.len() as f32).sqrt();
+        let ratio_before = rms(&ch[0][seg_len..]) / rms(&ch[0][..seg_len]);
+        dsp::vocal_rider(&mut ch, &vad, frame_size, sr, 1.0);
+        let ratio_after = rms(&ch[0][seg_len + 12_000..]) / rms(&ch[0][12_000..seg_len]);
+        assert!(
+            ratio_after < ratio_before * 0.75,
+            "expected vocal rider to narrow ratio: before={ratio_before:.2} after={ratio_after:.2}"
+        );
+    }
+
+    #[test]
+    fn diagnose_audio_detects_single_channel_mic() {
+        let sr = 48_000;
+        let left = sine(300.0, sr, 0.5, 0.25);
+        let right = vec![0.0001f32; left.len()];
+        let ch = vec![left, right];
+        let stats = measure_stats(&ch, sr);
+        let diag = diagnose_audio(&ch, sr, &stats);
+        assert!(diag.single_channel_mic);
+        assert_eq!(diag.active_channel.as_deref(), Some("L"));
+        assert!(diag.issues.iter().any(|x| x == "single_channel_mic"));
+    }
+
+    #[test]
+    fn preview_segment_slices_requested_window() {
+        let sr = 48_000;
+        let sig = sine(300.0, sr, 5.0, 0.15);
+        let buf = AudioBuffer {
+            channels: vec![sig],
+            sample_rate: sr,
+        };
+        let mut opts = ProcessingOptions::from_preset(StudioPreset::NaturalClean);
+        opts.preview_start_secs = Some(1.0);
+        opts.preview_end_secs = Some(2.5);
+        let res = process_buffer(&buf, &opts, |_, _| {}).expect("segment preview succeeds");
+        assert!(res.is_preview_segment);
+        assert!(
+            (res.after_stats.duration_secs - 1.5).abs() < 0.15,
+            "expected ~1.5s preview, got {}",
             res.after_stats.duration_secs
         );
     }

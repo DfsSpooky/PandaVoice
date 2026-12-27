@@ -4,6 +4,14 @@ export type StudioPreset =
   | "broadcast_radio"
   | "natural_clean";
 
+export type ExportFormat =
+  | "wav24"
+  | "wav16_44k"
+  | "mp3"
+  | "flac"
+  | "m4a"
+  | "video_remux";
+
 export interface ProcessingOptions {
   preset: StudioPreset;
   intensity: number;
@@ -14,6 +22,11 @@ export interface ProcessingOptions {
   deesserStrength: number;
   warmthDb: number;
   clarityDb: number;
+  forceMono: boolean;
+  vocalRiderStrength: number;
+  deplosiveStrength: number;
+  previewStartSecs?: number | null;
+  previewEndSecs?: number | null;
 }
 
 export interface PresetInfo {
@@ -23,6 +36,20 @@ export interface PresetInfo {
   targetLufs: number;
   badge: string;
   defaults: ProcessingOptions;
+}
+
+export interface CustomPreset {
+  id: string;
+  name: string;
+  createdAt: string;
+  options: ProcessingOptions;
+}
+
+export interface RecentFile {
+  path: string;
+  fileName: string;
+  isVideo: boolean;
+  openedAt: number;
 }
 
 export interface Capabilities {
@@ -42,6 +69,16 @@ export interface AudioStats {
   channels: number;
 }
 
+export interface AudioDiagnosis {
+  qualityScore: number;
+  estimatedSnrDb: number;
+  singleChannelMic: boolean;
+  activeChannel: "L" | "R" | null;
+  hasClipping: boolean;
+  suggestedPreset: StudioPreset;
+  issues: string[];
+}
+
 export interface MediaInspection {
   sessionId: string;
   path: string;
@@ -49,6 +86,7 @@ export interface MediaInspection {
   isVideo: boolean;
   previewWavPath: string;
   stats: AudioStats;
+  diagnosis: AudioDiagnosis;
   waveform: number[];
 }
 
@@ -58,9 +96,12 @@ export interface ProcessResponse {
   studioPreviewPath: string;
   beforeStats: AudioStats;
   afterStats: AudioStats;
+  beforeDiagnosis: AudioDiagnosis;
+  afterDiagnosis: AudioDiagnosis;
   beforeWaveform: number[];
   afterWaveform: number[];
   appliedGainDb: number;
+  isPreviewSegment: boolean;
 }
 
 export interface ProgressEvent {
@@ -90,4 +131,29 @@ export interface BatchProgressEvent {
   fileName: string;
   stage: string;
   percent: number;
+}
+
+export interface WatchFolderStatus {
+  active: boolean;
+  inputDir: string | null;
+  outputDir: string | null;
+  format: string;
+  processedCount: number;
+}
+
+export interface WatchFolderEvent {
+  fileName: string;
+  outputPath: string | null;
+  ok: boolean;
+  error: string | null;
+  afterLufs: number | null;
+  timestamp: number;
+}
+
+export interface UpdateInfo {
+  currentVersion: string;
+  latestVersion: string;
+  releaseUrl: string;
+  hasUpdate: boolean;
+  checkedAt: number;
 }

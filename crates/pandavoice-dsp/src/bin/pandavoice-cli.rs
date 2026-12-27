@@ -6,7 +6,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 3 {
         eprintln!(
-            "Uso: pandavoice-cli <entrada> <salida.wav> [--preset podcast-warm|youtube-crisp|broadcast-radio|natural-clean] [--trim]"
+            "Uso: pandavoice-cli <entrada> <salida.wav> [--preset podcast-warm|youtube-crisp|broadcast-radio|natural-clean] [--trim] [--mono]"
         );
         std::process::exit(1);
     }
@@ -16,6 +16,7 @@ fn main() {
 
     let mut preset = StudioPreset::PodcastWarm;
     let mut trim = false;
+    let mut force_mono = false;
     let mut i = 3;
     while i < args.len() {
         match args[i].as_str() {
@@ -36,6 +37,10 @@ fn main() {
                 trim = true;
                 i += 1;
             }
+            "--mono" => {
+                force_mono = true;
+                i += 1;
+            }
             other => {
                 eprintln!("Argumento desconocido: {other}");
                 std::process::exit(1);
@@ -46,6 +51,9 @@ fn main() {
     let mut options = ProcessingOptions::from_preset(preset);
     if trim {
         options.trim_silences = true;
+    }
+    if force_mono {
+        options.force_mono = true;
     }
 
     println!("Decodificando {}...", input.display());

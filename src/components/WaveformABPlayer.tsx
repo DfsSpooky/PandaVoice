@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Pause, Play, RotateCcw, Sparkles, Volume2 } from "lucide-react";
+import { Pause, Play, RotateCcw, Scissors, Sparkles, Volume2, X } from "lucide-react";
+import { COPY, type Lang } from "../i18n";
 import { SuperTip } from "./SuperTip";
+
+export interface TimeSelection {
+  start: number;
+  end: number;
+}
 
 interface WaveformABPlayerProps {
   originalWavPath: string;
@@ -11,6 +17,12 @@ interface WaveformABPlayerProps {
   originalDuration: number;
   studioDuration: number | null;
   theme?: "obsidian" | "silver";
+  lang?: Lang;
+  selection?: TimeSelection | null;
+  onSelectionChange?: (sel: TimeSelection | null) => void;
+  onProcessSegment?: () => void;
+  isProcessing?: boolean;
+  isPreviewSegment?: boolean;
 }
 
 type MonitorMode = "original" | "studio";
@@ -31,13 +43,21 @@ export function WaveformABPlayer({
   originalDuration,
   studioDuration,
   theme = "obsidian",
+  lang = "es",
+  selection = null,
+  onSelectionChange,
+  onProcessSegment,
+  isProcessing = false,
+  isPreviewSegment = false,
 }: WaveformABPlayerProps) {
+  const t = COPY[lang];
   const [mode, setMode] = useState<MonitorMode>("original");
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [hoverInfo, setHoverInfo] = useState<{ ratio: number; time: number } | null>(null);
   const [loadingAudio, setLoadingAudio] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
+  const dragStartRef = useRef<number | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -126,7 +146,6 @@ export function WaveformABPlayer({
     [ensureContext]
   );
 
-  // Load original audio buffer whenever file changes.
   useEffect(() => {
     let cancelled = false;
     stopSources();
@@ -156,7 +175,6 @@ export function WaveformABPlayer({
     };
   }, [originalWavPath, decodePathToBuffer, stopSources]);
 
-  // Load studio audio buffer when processing finishes and auto-switch to B (Studio).
   useEffect(() => {
     if (!studioWavPath) {
       studioBufRef.current = null;
@@ -292,11 +310,28 @@ export function WaveformABPlayer({
     }
   }, [startPlaybackFrom]);
 
+  const ratioFromEvent = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return 0;
+    return Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+  };
+
+  const handleMouseDown = useCallback(
+    (event: React.MouseEvent<HTMLCanvasElement>) => {
+      if (event.shiftKey && onSelectionChange && originalDuration > 1) {
+        event.preventDefault();
+        const tSec = ratioFromEvent(event) * originalDuration;
+        dragStartRef.current = tSec;
+        onSelectionChange({ start: tSec, end: Math.min(originalDuration, tSec + 0.5) });
+      }
+    },
+    [onSelectionChange, originalDuration]
+  );
+
   const handleCanvasClick = useCallback(
     (event: React.MouseEvent<HTMLCanvasElement>) => {
-      const rect = event.currentTarget.getBoundingClientRect();
-      if (rect.width <= 0) return;
-      const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      if (event.shiftKey) return;
+      const ratio = ratioFromEvent(event);
       const target = ratio * activeDuration;
       setCurrentTime(target);
       if (isPlayingRef.current) {
@@ -308,19 +343,39 @@ export function WaveformABPlayer({
 
   const handleCanvasMove = useCallback(
     (event: React.MouseEvent<HTMLCanvasElement>) => {
-      const rect = event.currentTarget.getBoundingClientRect();
-      if (rect.width <= 0 || activeDuration <= 0) return;
-      const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-      setHoverInfo({ ratio, time: ratio * activeDuration });
+      const ratio = ratioFromEvent(event);
+      if (activeDuration > 0) {
+        setHoverInfo({ ratio, time: ratio * activeDuration });
+      }
+      if (dragStartRef.current !== null && onSelectionChange && originalDuration > 1) {
+        const cur = ratio * originalDuration;
+        const a = Math.min(dragStartRef.current, cur);
+        const b = Math.max(dragStartRef.current, cur);
+        if (b - a >= 0.6) {
+          onSelectionChange({ start: a, end: b });
+        }
+      }
     },
-    [activeDuration]
+    [activeDuration, onSelectionChange, originalDuration]
   );
+
+  const handleMouseUp = useCallback(() => {
+    dragStartRef.current = null;
+  }, []);
 
   const handleCanvasLeave = useCallback(() => {
     setHoverInfo(null);
+    dragStartRef.current = null;
   }, []);
 
-  // Keyboard shortcuts: Space (play/pause), Tab (A/B switch).
+  const handleSelectQuick12s = () => {
+    if (!onSelectionChange || originalDuration <= 1) return;
+    const len = Math.min(12, originalDuration);
+    const start = Math.max(0, Math.min(currentTime, originalDuration - len));
+    onSelectionChange({ start, end: start + len });
+  };
+
+  // Keyboard shortcuts: Space (play/pause), Tab or B (A/B switch).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -330,7 +385,7 @@ export function WaveformABPlayer({
       if (e.code === "Space") {
         e.preventDefault();
         togglePlay();
-      } else if (e.code === "Tab" && studioWavPath) {
+      } else if ((e.code === "Tab" || e.key.toLowerCase() === "b") && studioWavPath && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
         switchMode(modeRef.current === "studio" ? "original" : "studio");
       }
@@ -339,7 +394,6 @@ export function WaveformABPlayer({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [studioWavPath, switchMode, togglePlay]);
 
-  // Cleanup AudioContext on unmount.
   useEffect(() => {
     return () => {
       stopSources();
@@ -371,7 +425,22 @@ export function WaveformABPlayer({
 
     const isLight = theme === "silver";
 
-    // Subtle center baseline & horizontal grid.
+    // Highlighted segment selection window.
+    if (selection && originalDuration > 0 && !isPreviewSegment) {
+      const sx = (selection.start / originalDuration) * w;
+      const ex = (selection.end / originalDuration) * w;
+      ctx.fillStyle = isLight ? "rgba(16, 185, 129, 0.16)" : "rgba(52, 211, 153, 0.16)";
+      ctx.fillRect(sx, 0, Math.max(2, ex - sx), h);
+      ctx.strokeStyle = isLight ? "#059669" : "#34d399";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(sx, 0);
+      ctx.lineTo(sx, h);
+      ctx.moveTo(ex, 0);
+      ctx.lineTo(ex, h);
+      ctx.stroke();
+    }
+
     ctx.strokeStyle = isLight ? "rgba(21, 32, 51, 0.10)" : "rgba(148, 163, 184, 0.09)";
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -394,7 +463,6 @@ export function WaveformABPlayer({
     const progress = activeDuration > 0 ? Math.min(1, currentTime / activeDuration) : 0;
     const playX = progress * w;
 
-    // Ghost overlay of Original behind Studio for instant visual comparison.
     if (mode === "studio" && studioWaveform && originalWaveform.length > 0) {
       const oStep = w / originalWaveform.length;
       ctx.fillStyle = isLight ? "rgba(100, 116, 139, 0.20)" : "rgba(148, 163, 184, 0.16)";
@@ -435,7 +503,6 @@ export function WaveformABPlayer({
       ctx.fill();
     }
 
-    // Hover scrubbing hairline preview.
     if (hoverInfo) {
       const hx = hoverInfo.ratio * w;
       ctx.save();
@@ -449,7 +516,6 @@ export function WaveformABPlayer({
       ctx.restore();
     }
 
-    // Playhead cursor.
     ctx.strokeStyle =
       mode === "studio"
         ? isLight
@@ -464,7 +530,6 @@ export function WaveformABPlayer({
     ctx.lineTo(playX, h);
     ctx.stroke();
 
-    // Small mode badge inside canvas.
     ctx.font = '700 10px ui-monospace, "SF Mono", Menlo, monospace';
     ctx.fillStyle =
       mode === "studio"
@@ -475,11 +540,15 @@ export function WaveformABPlayer({
           ? "#475569"
           : "#94a3b8";
     ctx.fillText(
-      mode === "studio" ? "B · MODO ESTUDIO (48 kHz)" : "A · ORIGINAL",
+      mode === "studio"
+        ? isPreviewSegment
+          ? "B · PREVIEW TRAMO (48 kHz)"
+          : "B · MODO ESTUDIO (48 kHz)"
+        : "A · ORIGINAL",
       12,
       18
     );
-  }, [activeDuration, currentTime, hoverInfo, mode, originalWaveform, studioWaveform, theme]);
+  }, [activeDuration, currentTime, hoverInfo, isPreviewSegment, mode, originalDuration, originalWaveform, selection, studioWaveform, theme]);
 
   return (
     <div className="panel waveform-card">
@@ -488,7 +557,7 @@ export function WaveformABPlayer({
           <SuperTip
             title="Escuchar Original (A)"
             description="Reproduce tu grabación tal cual entró, sin ningún filtro ni mejora."
-            shortcut="Tab"
+            shortcut="Tab / B"
           >
             <button
               type="button"
@@ -505,7 +574,7 @@ export function WaveformABPlayer({
           <SuperTip
             title="Escuchar Modo Estudio (B)"
             description="Alterna en tiempo real al sonido limpio, equilibrado y normalizado."
-            shortcut="Tab"
+            shortcut="Tab / B"
             tip={!studioWavPath ? "Primero pulsa Mejorar a Modo Estudio." : "Cambia sin pausar para notar la diferencia."}
           >
             <button
@@ -523,25 +592,78 @@ export function WaveformABPlayer({
           </SuperTip>
         </div>
 
-        <span className="shortcut-hint">
-          <span className="kbd">Espacio</span> reproducir
-          {studioWavPath ? (
-            <>
-              {" · "}
-              <span className="kbd">Tab</span> alternar A/B
-            </>
+        <div className="waveform-right-tools">
+          {onSelectionChange && originalDuration > 3 ? (
+            <div className="segment-tools">
+              <SuperTip
+                title={t.selectSegment12}
+                description={
+                  lang === "es"
+                    ? "Selecciona 12 s desde el cursor para probar presets rápidamente (o usa Shift + arrastrar en la onda)."
+                    : "Selects 12 s from playhead for fast preset testing (or Shift + drag on waveform)."
+                }
+              >
+                <button
+                  type="button"
+                  className="seg-btn"
+                  onClick={handleSelectQuick12s}
+                >
+                  <Scissors size={12} />
+                  {t.selectSegment12}
+                </button>
+              </SuperTip>
+              {selection ? (
+                <>
+                  <span className="seg-pill">
+                    {formatTime(selection.start)}–{formatTime(selection.end)}
+                  </span>
+                  {onProcessSegment ? (
+                    <button
+                      type="button"
+                      className="seg-btn seg-btn-accent"
+                      onClick={onProcessSegment}
+                      disabled={isProcessing}
+                    >
+                      <Sparkles size={12} />
+                      {t.testSegment}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="seg-btn"
+                    onClick={() => onSelectionChange(null)}
+                    aria-label={t.clearSegment}
+                    title={t.clearSegment}
+                  >
+                    <X size={12} />
+                  </button>
+                </>
+              ) : null}
+            </div>
           ) : null}
-        </span>
+
+          <span className="shortcut-hint">
+            <span className="kbd">Espacio</span> play
+            {studioWavPath ? (
+              <>
+                {" · "}
+                <span className="kbd">Tab</span>/<span className="kbd">B</span> A/B
+              </>
+            ) : null}
+          </span>
+        </div>
       </div>
 
       <div className="waveform-canvas-wrap">
         <canvas
           ref={canvasRef}
           className="waveform-canvas"
+          onMouseDown={handleMouseDown}
+          onMouseUp={handleMouseUp}
           onClick={handleCanvasClick}
           onMouseMove={handleCanvasMove}
           onMouseLeave={handleCanvasLeave}
-          aria-label="Forma de onda interactiva; haz clic para adelantar o retroceder"
+          aria-label="Forma de onda interactiva; haz clic para saltar o Shift+arrastrar para elegir tramo"
         />
         {hoverInfo ? (
           <span
@@ -591,7 +713,7 @@ export function WaveformABPlayer({
           </SuperTip>
           <SuperTip
             title="Posición actual / duración total"
-            description="Haz clic en cualquier punto de la forma de onda para saltar directo a ese instante."
+            description="Haz clic en la forma de onda para saltar o Shift+arrastra para probar un tramo rápido."
             placement="top"
           >
             <div className="time-readout">
@@ -606,7 +728,7 @@ export function WaveformABPlayer({
             : audioError
               ? audioError
               : studioWavPath
-                ? "Cambia entre A y B en vivo sin pausar la reproducción"
+                ? "Shift + arrastrar en la onda para probar un tramo rápido"
                 : "Procesa el archivo para activar la comparación A/B"}
         </span>
       </div>

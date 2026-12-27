@@ -1,16 +1,21 @@
 import { useEffect, useRef } from "react";
 import {
   AudioLines,
+  BookmarkPlus,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Download,
+  Eye,
   Feather,
   FileAudio,
+  FileDown,
+  FileUp,
   Film,
   FolderOpen,
   FolderPlus,
   Gauge,
+  Globe,
   Layers,
   Loader2,
   Mic,
@@ -21,26 +26,37 @@ import {
   SlidersHorizontal,
   Sparkles,
   Sun,
+  Trash2,
   Tv,
   Wand2,
   Waves,
 } from "lucide-react";
+import { COPY, type Lang } from "../i18n";
 import { SuperTip } from "./SuperTip";
 import type {
   Capabilities,
+  CustomPreset,
+  ExportFormat,
   MediaInspection,
   PresetInfo,
   ProcessingOptions,
   ProcessResponse,
   ProgressEvent,
   StudioPreset,
+  UpdateInfo,
 } from "../types";
 
 export type RibbonTabId = "inicio" | "limpieza" | "mastering" | "exportar" | "lote";
 export type StudioTheme = "obsidian" | "silver";
-export type BatchFormat = "wav24" | "mp3" | "video_remux";
+export type BatchFormat = ExportFormat;
 
 interface RibbonProps {
+  lang: Lang;
+  onToggleLang: () => void;
+  updateInfo: UpdateInfo | null;
+  onOpenUpdate: () => void;
+  watchActive: boolean;
+
   activeTab: RibbonTabId;
   onTabChange: (tab: RibbonTabId) => void;
   collapsed: boolean;
@@ -53,9 +69,16 @@ interface RibbonProps {
   caps: Capabilities;
 
   presets: PresetInfo[];
+  customPresets: CustomPreset[];
+  activeCustomPresetId: string | null;
   options: ProcessingOptions;
   optionsDirty: boolean;
   onSelectPreset: (preset: PresetInfo) => void;
+  onSelectCustomPreset: (preset: CustomPreset) => void;
+  onSaveCustomPreset: () => void;
+  onDeleteCustomPreset: (id: string) => void;
+  onImportCustomPreset: () => void;
+  onExportCustomPreset: () => void;
   onUpdateOptions: (patch: Partial<ProcessingOptions>) => void;
   onResetEq: () => void;
 
@@ -66,8 +89,9 @@ interface RibbonProps {
   exporting: string | null;
 
   onOpenFile: () => void;
+  onOpenRecorder: () => void;
   onProcess: () => void;
-  onExport: (format: "wav24" | "mp3" | "video_remux") => void;
+  onExport: (format: ExportFormat) => void;
 
   batchCount: number;
   batchFormat: BatchFormat;
@@ -144,6 +168,11 @@ function presetAdvice(id: StudioPreset): string {
 }
 
 export function Ribbon({
+  lang,
+  onToggleLang,
+  updateInfo,
+  onOpenUpdate,
+  watchActive,
   activeTab,
   onTabChange,
   collapsed,
@@ -154,9 +183,16 @@ export function Ribbon({
   onToggleTheme,
   caps,
   presets,
+  customPresets,
+  activeCustomPresetId,
   options,
   optionsDirty,
   onSelectPreset,
+  onSelectCustomPreset,
+  onSaveCustomPreset,
+  onDeleteCustomPreset,
+  onImportCustomPreset,
+  onExportCustomPreset,
   onUpdateOptions,
   onResetEq,
   media,
@@ -165,6 +201,7 @@ export function Ribbon({
   progress,
   exporting,
   onOpenFile,
+  onOpenRecorder,
   onProcess,
   onExport,
   batchCount,
@@ -176,6 +213,7 @@ export function Ribbon({
   onBatchFormatChange,
   onBatchRun,
 }: RibbonProps) {
+  const tl = COPY[lang];
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const tabListRef = useRef<HTMLDivElement | null>(null);
 
@@ -353,6 +391,29 @@ export function Ribbon({
               <span>{theme === "obsidian" ? "Silver 2010" : "Obsidian"}</span>
             </button>
           </SuperTip>
+
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={onToggleLang}
+            aria-label="Cambiar idioma"
+            title="ES / EN"
+          >
+            <Globe size={12} />
+            <span>{lang.toUpperCase()}</span>
+          </button>
+
+          {updateInfo?.hasUpdate ? (
+            <button
+              type="button"
+              className="update-badge-pill"
+              onClick={onOpenUpdate}
+              title={`v${updateInfo.latestVersion}`}
+            >
+              <Sparkles size={11} />
+              <span>v{updateInfo.latestVersion}</span>
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -360,7 +421,7 @@ export function Ribbon({
       <div className="ribbon-tabbar">
         <SuperTip
           title="Menú Archivo"
-          description="Abre la vista clásica de información del archivo, detalles del motor en Rust y exportación rápida."
+          description="Abre la vista clásica de información del archivo, recientes, actualizaciones y exportación."
           shortcut="Esc"
         >
           <button
@@ -369,7 +430,7 @@ export function Ribbon({
             onClick={onOpenBackstage}
             aria-expanded={backstageOpen}
           >
-            Archivo
+            {tl.fileTab}
           </button>
         </SuperTip>
 
@@ -402,7 +463,15 @@ export function Ribbon({
                   {...(selected ? ({ focusgroupstart: "" } as Record<string, string>) : {})}
                   onClick={() => onTabChange(tab.id)}
                 >
-                  {tab.id === "lote" && batchCount > 0 ? `${tab.label} (${batchCount})` : tab.label}
+                  {tab.id === "lote" ? (
+                    <>
+                      {tl.tabs.lote}
+                      {batchCount > 0 ? ` (${batchCount})` : ""}
+                      {watchActive ? " ●" : ""}
+                    </>
+                  ) : (
+                    tl.tabs[tab.id]
+                  )}
                 </button>
               </SuperTip>
             );
@@ -454,12 +523,13 @@ export function Ribbon({
                   </SuperTip>
                   <div className="rb-stack">
                     <SuperTip
-                      title="Cambiar grabación"
-                      description="Reemplaza el archivo actual por otro nuevo."
+                      title="Grabar micrófono"
+                      description="Graba una prueba o locución directo desde tu micrófono."
+                      shortcut="Ctrl/⌘+R"
                     >
-                      <button type="button" className="rb-small" onClick={onOpenFile}>
-                        <FileAudio size={14} />
-                        <span>Cambiar</span>
+                      <button type="button" className="rb-small" onClick={onOpenRecorder}>
+                        <Mic size={14} />
+                        <span>{tl.record}</span>
                       </button>
                     </SuperTip>
                     <SuperTip
@@ -472,7 +542,7 @@ export function Ribbon({
                         onClick={() => onTabChange("lote")}
                       >
                         <Layers size={14} />
-                        <span>Lote{batchCount > 0 ? ` (${batchCount})` : ""}</span>
+                        <span>{tl.tabs.lote}{batchCount > 0 ? ` (${batchCount})` : ""}</span>
                       </button>
                     </SuperTip>
                   </div>
@@ -482,12 +552,12 @@ export function Ribbon({
 
               <span className="ribbon-sep" role="separator" aria-orientation="vertical" />
 
-              {/* Group: Estilos de Estudio (Office 2010 Styles Gallery!) */}
+              {/* Group: Estilos de Estudio (Office 2010 Styles Gallery + Custom Presets) */}
               <div className="ribbon-group ribbon-group-grow" role="group" aria-label="Estilos de estudio">
                 <div className="ribbon-group-body">
                   <div className="styles-gallery">
                     {presets.map((p) => {
-                      const selected = options.preset === p.id;
+                      const selected = !activeCustomPresetId && options.preset === p.id;
                       return (
                         <SuperTip
                           key={p.id}
@@ -510,6 +580,53 @@ export function Ribbon({
                         </SuperTip>
                       );
                     })}
+                    {customPresets.map((cp) => {
+                      const selected = activeCustomPresetId === cp.id;
+                      return (
+                        <div className={`style-tile custom-style-tile ${selected ? "selected" : ""}`} key={cp.id}>
+                          <button
+                            type="button"
+                            className="custom-style-btn"
+                            aria-pressed={selected}
+                            onClick={() => onSelectCustomPreset(cp)}
+                            title={cp.name}
+                          >
+                            <span className="style-tile-icon" aria-hidden="true">
+                              <BookmarkPlus size={15} />
+                            </span>
+                            <span className="style-tile-name">{cp.name}</span>
+                            <span className="style-tile-badge">Custom</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="custom-style-del"
+                            onClick={() => onDeleteCustomPreset(cp.id)}
+                            aria-label={`Eliminar ${cp.name}`}
+                            title={`Eliminar ${cp.name}`}
+                          >
+                            <Trash2 size={10} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="rb-stack">
+                    <SuperTip title="Guardar preset personalizado" description="Guarda todos tus ajustes actuales como un estilo reutilizable.">
+                      <button type="button" className="rb-small" onClick={onSaveCustomPreset}>
+                        <BookmarkPlus size={13} />
+                        <span>Guardar</span>
+                      </button>
+                    </SuperTip>
+                    <SuperTip title="Importar / exportar preset .json" description="Comparte o carga tus ajustes en formato JSON.">
+                      <div style={{ display: "flex", gap: 3 }}>
+                        <button type="button" className="rb-small" style={{ padding: "2px 6px" }} onClick={onImportCustomPreset} aria-label="Importar preset JSON">
+                          <FileUp size={12} />
+                        </button>
+                        <button type="button" className="rb-small" style={{ padding: "2px 6px" }} onClick={onExportCustomPreset} aria-label="Exportar preset JSON">
+                          <FileDown size={12} />
+                        </button>
+                      </div>
+                    </SuperTip>
                   </div>
                 </div>
                 <span className="ribbon-group-label">Estilos de Estudio</span>
@@ -768,8 +885,39 @@ export function Ribbon({
 
               <span className="ribbon-sep" role="separator" aria-orientation="vertical" />
 
-              <div className="ribbon-group" role="group" aria-label="Silencios y ritmo">
+              <div className="ribbon-group" role="group" aria-label="De-Plosive y De-Click">
                 <div className="ribbon-group-body">
+                  <div className="rb-stack rb-stack-wide">
+                    <SuperTip
+                      title="De-Plosive / De-Click"
+                      description="Atenúa golpes de aire («P» y «B») y pequeños chasquidos de boca."
+                    >
+                      <div className="rb-mini-slider">
+                        <div className="rb-mini-slider-top">
+                          <label htmlFor="rb-deplosive">De-Plosive / Clics</label>
+                          <span>{Math.round(options.deplosiveStrength * 100)}%</span>
+                        </div>
+                        <input
+                          id="rb-deplosive"
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={Math.round(options.deplosiveStrength * 100)}
+                          onChange={(e) =>
+                            onUpdateOptions({ deplosiveStrength: Number(e.target.value) / 100 })
+                          }
+                        />
+                      </div>
+                    </SuperTip>
+                  </div>
+                </div>
+                <span className="ribbon-group-label">Pop &amp; Clics</span>
+              </div>
+
+              <span className="ribbon-sep" role="separator" aria-orientation="vertical" />
+
+              <div className="ribbon-group" role="group" aria-label="Silencios y canal">
+                <div className="ribbon-group-body" style={{ gap: 8 }}>
                   <SuperTip
                     title="Recortar silencios largos"
                     description="Acorta automáticamente pausas mayores a 0.65 segundos usando fundidos suaves para que no haya cortes bruscos."
@@ -778,7 +926,7 @@ export function Ribbon({
                     <label className="rb-switch-card" htmlFor="rb-trim-silences">
                       <div>
                         <strong>Recortar silencios</strong>
-                        <small>Acorta pausas &gt; 0.65 s con fundido</small>
+                        <small>Pausas &gt; 0.65 s con fundido</small>
                       </div>
                       <input
                         id="rb-trim-silences"
@@ -789,8 +937,27 @@ export function Ribbon({
                       />
                     </label>
                   </SuperTip>
+
+                  <SuperTip
+                    title="Unificar a Mono (1 canal)"
+                    description="Arregla micrófonos que solo se escuchan de un lado (L o R) y reduce a la mitad el peso del archivo."
+                  >
+                    <label className="rb-switch-card" htmlFor="rb-force-mono">
+                      <div>
+                        <strong>Unificar a Mono</strong>
+                        <small>Corrige mic en 1 solo canal</small>
+                      </div>
+                      <input
+                        id="rb-force-mono"
+                        type="checkbox"
+                        {...({ switch: "" } as Record<string, string>)}
+                        checked={options.forceMono}
+                        onChange={(e) => onUpdateOptions({ forceMono: e.target.checked })}
+                      />
+                    </label>
+                  </SuperTip>
                 </div>
-                <span className="ribbon-group-label">Ritmo de Voz</span>
+                <span className="ribbon-group-label">Ritmo y Canal</span>
               </div>
 
               <span className="ribbon-sep" role="separator" aria-orientation="vertical" />
@@ -901,6 +1068,27 @@ export function Ribbon({
                 <div className="ribbon-group-body">
                   <div className="rb-stack rb-stack-wide">
                     <SuperTip
+                      title="Nivelador Vocal (Vocal Rider)"
+                      description="Equilibra automáticamente las frases más bajas y altas cuando el hablante se mueve respecto al micrófono."
+                    >
+                      <div className="rb-mini-slider">
+                        <div className="rb-mini-slider-top">
+                          <label htmlFor="rb-rider">Vocal Rider</label>
+                          <span>{Math.round(options.vocalRiderStrength * 100)}%</span>
+                        </div>
+                        <input
+                          id="rb-rider"
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={Math.round(options.vocalRiderStrength * 100)}
+                          onChange={(e) =>
+                            onUpdateOptions({ vocalRiderStrength: Number(e.target.value) / 100 })
+                          }
+                        />
+                      </div>
+                    </SuperTip>
+                    <SuperTip
                       title="De-Esser (suavizar «S»)"
                       description="Controla los sonidos agudos y molestos de las letras «S», «C» y «Z» sin quitarle brillo a tu voz."
                     >
@@ -921,27 +1109,6 @@ export function Ribbon({
                         />
                       </div>
                     </SuperTip>
-                    <div className="rb-mini-pills">
-                      {[
-                        { pct: 30, label: "Suave", desc: "Apenas toca las sibilancias." },
-                        { pct: 55, label: "Normal", desc: "Control equilibrado para uso diario." },
-                        { pct: 80, label: "Fuerte", desc: "Para micrófonos muy agudos o «S» marcadas." },
-                      ].map((item) => {
-                        const sel = Math.round(options.deesserStrength * 100) === item.pct;
-                        return (
-                          <SuperTip key={item.pct} title={`De-Esser: ${item.label}`} description={item.desc}>
-                            <button
-                              type="button"
-                              className={`rb-pill ${sel ? "active" : ""}`}
-                              aria-pressed={sel}
-                              onClick={() => onUpdateOptions({ deesserStrength: item.pct / 100 })}
-                            >
-                              {item.label}
-                            </button>
-                          </SuperTip>
-                        );
-                      })}
-                    </div>
                   </div>
                 </div>
                 <span className="ribbon-group-label">Sibilancia</span>
@@ -1034,7 +1201,7 @@ export function Ribbon({
                 <div className="ribbon-group-body">
                   <SuperTip
                     title="WAV Estudio (48 kHz / 24-bit)"
-                    description="Sin pérdida de calidad. Es el formato estándar para importar directo en Premiere, DaVinci Resolve o CapCut."
+                    description="Sin pérdida de calidad. Estándar para Premiere, DaVinci Resolve o CapCut."
                   >
                     <button
                       type="button"
@@ -1042,14 +1209,29 @@ export function Ribbon({
                       onClick={() => onExport("wav24")}
                       disabled={!canExport}
                     >
-                      <Download size={24} />
-                      <span>{exporting === "wav24" ? "Guardando" : "WAV 24-bit"}</span>
-                      <small className="rb-sub">48 kHz sin pérdida</small>
+                      <Download size={22} />
+                      <span>{exporting === "wav24" ? "..." : "WAV 24b"}</span>
+                      <small className="rb-sub">48 kHz</small>
+                    </button>
+                  </SuperTip>
+                  <SuperTip
+                    title="WAV 16-bit (44.1 kHz)"
+                    description="Estándar clásico compatible con cualquier editor o reproductor."
+                  >
+                    <button
+                      type="button"
+                      className="rb-large"
+                      onClick={() => onExport("wav16_44k")}
+                      disabled={!canExport}
+                    >
+                      <Download size={22} />
+                      <span>{exporting === "wav16_44k" ? "..." : "WAV 16b"}</span>
+                      <small className="rb-sub">44.1 kHz</small>
                     </button>
                   </SuperTip>
                   <SuperTip
                     title="MP3 320 kbps"
-                    description="La mayor calidad posible en MP3. Ocupa poco espacio y funciona en cualquier dispositivo."
+                    description="La mayor calidad posible en MP3. Ligero y universal."
                   >
                     <button
                       type="button"
@@ -1057,11 +1239,39 @@ export function Ribbon({
                       onClick={() => onExport("mp3")}
                       disabled={!canExport || !caps.ffmpegAvailable}
                     >
-                      <FileAudio size={24} />
-                      <span>{exporting === "mp3" ? "Guardando" : "MP3 320k"}</span>
-                      <small className="rb-sub">
-                        {caps.ffmpegAvailable ? "Ligero universal" : "Requiere FFmpeg"}
-                      </small>
+                      <FileAudio size={22} />
+                      <span>{exporting === "mp3" ? "..." : "MP3 320k"}</span>
+                      <small className="rb-sub">{caps.ffmpegAvailable ? "Universal" : "Sin FFmpeg"}</small>
+                    </button>
+                  </SuperTip>
+                  <SuperTip
+                    title="FLAC (comprimido sin pérdida)"
+                    description="Calidad idéntica a WAV pero ocupando casi la mitad de espacio."
+                  >
+                    <button
+                      type="button"
+                      className="rb-large"
+                      onClick={() => onExport("flac")}
+                      disabled={!canExport || !caps.ffmpegAvailable}
+                    >
+                      <FileAudio size={22} />
+                      <span>{exporting === "flac" ? "..." : "FLAC"}</span>
+                      <small className="rb-sub">{caps.ffmpegAvailable ? "Lossless" : "Sin FFmpeg"}</small>
+                    </button>
+                  </SuperTip>
+                  <SuperTip
+                    title="M4A / AAC 256 kbps"
+                    description="Formato nativo de Apple Podcasts, iOS y QuickTime."
+                  >
+                    <button
+                      type="button"
+                      className="rb-large"
+                      onClick={() => onExport("m4a")}
+                      disabled={!canExport || !caps.ffmpegAvailable}
+                    >
+                      <FileAudio size={22} />
+                      <span>{exporting === "m4a" ? "..." : "M4A AAC"}</span>
+                      <small className="rb-sub">{caps.ffmpegAvailable ? "256 kbps" : "Sin FFmpeg"}</small>
                     </button>
                   </SuperTip>
                 </div>
@@ -1172,54 +1382,40 @@ export function Ribbon({
 
               <div className="ribbon-group" role="group" aria-label="Formato de salida">
                 <div className="ribbon-group-body">
-                  {(
-                    [
-                      {
-                        id: "wav24",
-                        label: "WAV 24b",
-                        sub: "Estudio",
-                        disabled: false,
-                        desc: "Exporta todos en WAV 48 kHz / 24-bit sin pérdida.",
-                      },
-                      {
-                        id: "mp3",
-                        label: "MP3 320k",
-                        sub: caps.ffmpegAvailable ? "Compacto" : "Sin FFmpeg",
-                        disabled: !caps.ffmpegAvailable,
-                        desc: "Exporta todos en MP3 ligero de alta calidad.",
-                      },
-                      {
-                        id: "video_remux",
-                        label: "Video",
-                        sub: caps.ffmpegAvailable ? "Remux" : "Sin FFmpeg",
-                        disabled: !caps.ffmpegAvailable,
-                        desc: "Para videos, conserva la imagen original y cambia el audio.",
-                      },
-                    ] as const
-                  ).map((item) => {
-                    const sel = batchFormat === item.id;
-                    return (
-                      <SuperTip key={item.id} title={`Salida: ${item.label}`} description={item.desc}>
-                        <button
-                          type="button"
-                          className={`rb-large ${sel ? "rb-toggle-active" : ""}`}
-                          aria-pressed={sel}
-                          disabled={batchRunning || item.disabled}
-                          onClick={() => onBatchFormatChange(item.id)}
-                        >
-                          {item.id === "video_remux" ? (
-                            <Film size={22} />
-                          ) : item.id === "mp3" ? (
-                            <FileAudio size={22} />
-                          ) : (
-                            <Download size={22} />
-                          )}
-                          <span>{item.label}</span>
-                          <small className="rb-sub">{item.sub}</small>
-                        </button>
-                      </SuperTip>
-                    );
-                  })}
+                    <div style={{ display: "flex", gap: 4 }}>
+                      {(
+                        [
+                          { id: "wav24", label: "WAV 24b", disabled: false },
+                          { id: "wav16_44k", label: "WAV 16b", disabled: false },
+                          { id: "mp3", label: "MP3", disabled: !caps.ffmpegAvailable },
+                          { id: "flac", label: "FLAC", disabled: !caps.ffmpegAvailable },
+                          { id: "m4a", label: "M4A", disabled: !caps.ffmpegAvailable },
+                          { id: "video_remux", label: "Video", disabled: !caps.ffmpegAvailable },
+                        ] as const
+                      ).map((item) => {
+                        const sel = batchFormat === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            className={`rb-large ${sel ? "rb-toggle-active" : ""}`}
+                            style={{ minWidth: 56, padding: "6px 7px" }}
+                            aria-pressed={sel}
+                            disabled={batchRunning || item.disabled}
+                            onClick={() => onBatchFormatChange(item.id)}
+                          >
+                            {item.id === "video_remux" ? (
+                              <Film size={18} />
+                            ) : item.id === "mp3" || item.id === "flac" || item.id === "m4a" ? (
+                              <FileAudio size={18} />
+                            ) : (
+                              <Download size={18} />
+                            )}
+                            <span>{item.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                 </div>
                 <span className="ribbon-group-label">Formato de Salida</span>
               </div>
@@ -1242,6 +1438,12 @@ export function Ribbon({
                       <span>{batchRunning ? "Procesando" : "Procesar"}</span>
                     </button>
                   </SuperTip>
+                  {watchActive ? (
+                    <span className="watch-ribbon-badge">
+                      <Eye size={13} />
+                      Watch
+                    </span>
+                  ) : null}
                 </div>
                 <span className="ribbon-group-label">Ejecutar</span>
               </div>

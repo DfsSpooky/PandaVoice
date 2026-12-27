@@ -2,25 +2,46 @@ import { useEffect } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
+  Clock,
   Cpu,
   Download,
+  ExternalLink,
   FileAudio,
   Film,
   FolderOpen,
+  Globe,
+  Keyboard,
   Layers,
+  RefreshCw,
   X,
 } from "lucide-react";
+import { COPY, type Lang } from "../i18n";
 import { SuperTip } from "./SuperTip";
-import type { Capabilities, MediaInspection, ProcessResponse } from "../types";
+import type {
+  Capabilities,
+  ExportFormat,
+  MediaInspection,
+  ProcessResponse,
+  RecentFile,
+  UpdateInfo,
+} from "../types";
 
 interface BackstageViewProps {
+  lang: Lang;
+  onToggleLang: () => void;
   media: MediaInspection | null;
   result: ProcessResponse | null;
   caps: Capabilities;
   exporting: string | null;
+  recentFiles: RecentFile[];
+  onOpenRecent: (path: string) => void;
+  updateInfo: UpdateInfo | null;
+  checkingUpdate: boolean;
+  onCheckUpdates: () => void;
+  onOpenReleaseUrl: (url: string) => void;
   onClose: () => void;
   onOpenFile: () => void;
-  onExport: (format: "wav24" | "mp3" | "video_remux") => void;
+  onExport: (format: ExportFormat) => void;
   onOpenBatch: () => void;
 }
 
@@ -31,15 +52,25 @@ function formatDuration(secs: number): string {
 }
 
 export function BackstageView({
+  lang,
+  onToggleLang,
   media,
   result,
   caps,
   exporting,
+  recentFiles,
+  onOpenRecent,
+  updateInfo,
+  checkingUpdate,
+  onCheckUpdates,
+  onOpenReleaseUrl,
   onClose,
   onOpenFile,
   onExport,
   onOpenBatch,
 }: BackstageViewProps) {
+  const t = COPY[lang];
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -69,104 +100,101 @@ export function BackstageView({
 
         <div className="backstage-rail-sep" />
 
-        <SuperTip
-          title="Abrir archivo"
-          description="Carga un nuevo audio o video desde tu equipo para mejorarlo a Modo Estudio."
-          className="supertip-block"
+        <button
+          type="button"
+          className="backstage-nav-item"
+          onClick={() => {
+            onClose();
+            onOpenFile();
+          }}
         >
-          <button
-            type="button"
-            className="backstage-nav-item"
-            onClick={() => {
-              onClose();
-              onOpenFile();
-            }}
-          >
-            <FolderOpen size={16} />
-            <span>Abrir archivo…</span>
-          </button>
-        </SuperTip>
+          <FolderOpen size={16} />
+          <span>{t.open}…</span>
+        </button>
 
-        <SuperTip
-          title="Guardar WAV 24-bit"
-          description="Máxima calidad sin pérdida (48 kHz / 24-bit), estándar para Premiere, DaVinci y CapCut."
-          className="supertip-block"
+        <button
+          type="button"
+          className="backstage-nav-item"
+          disabled={!canExport}
+          onClick={() => onExport("wav24")}
         >
-          <button
-            type="button"
-            className="backstage-nav-item"
-            disabled={!canExport}
-            onClick={() => onExport("wav24")}
-          >
-            <Download size={16} />
-            <span>Guardar WAV 24-bit</span>
-          </button>
-        </SuperTip>
+          <Download size={16} />
+          <span>WAV 24-bit</span>
+        </button>
 
-        <SuperTip
-          title="Guardar MP3 320 kbps"
-          description="Archivo ligero y compatible con cualquier celular, correo o plataforma web."
-          className="supertip-block"
+        <button
+          type="button"
+          className="backstage-nav-item"
+          disabled={!canExport}
+          onClick={() => onExport("wav16_44k")}
         >
-          <button
-            type="button"
-            className="backstage-nav-item"
-            disabled={!canExport || !caps.ffmpegAvailable}
-            onClick={() => onExport("mp3")}
-          >
-            <FileAudio size={16} />
-            <span>Guardar MP3 320k</span>
-          </button>
-        </SuperTip>
+          <Download size={16} />
+          <span>WAV 16-bit (44.1k)</span>
+        </button>
 
-        <SuperTip
-          title="Exportar Video"
-          description="Conserva tu video intacto sin re-renderizar y reemplaza solo el audio por la versión de estudio."
-          className="supertip-block"
+        <button
+          type="button"
+          className="backstage-nav-item"
+          disabled={!canExport || !caps.ffmpegAvailable}
+          onClick={() => onExport("mp3")}
         >
-          <button
-            type="button"
-            className="backstage-nav-item"
-            disabled={!canExport || !isVideo || !caps.ffmpegAvailable}
-            onClick={() => onExport("video_remux")}
-          >
-            <Film size={16} />
-            <span>Exportar Video</span>
-          </button>
-        </SuperTip>
+          <FileAudio size={16} />
+          <span>MP3 320 kbps</span>
+        </button>
 
-        <SuperTip
-          title="Procesamiento por lotes"
-          description="Mejora varios audios o videos de una sola vez aplicando el mismo estilo."
-          className="supertip-block"
+        <button
+          type="button"
+          className="backstage-nav-item"
+          disabled={!canExport || !caps.ffmpegAvailable}
+          onClick={() => onExport("flac")}
         >
-          <button
-            type="button"
-            className="backstage-nav-item"
-            onClick={() => {
-              onClose();
-              onOpenBatch();
-            }}
-          >
-            <Layers size={16} />
-            <span>Procesamiento por lotes</span>
-          </button>
-        </SuperTip>
+          <FileAudio size={16} />
+          <span>FLAC (sin pérdida)</span>
+        </button>
+
+        <button
+          type="button"
+          className="backstage-nav-item"
+          disabled={!canExport || !caps.ffmpegAvailable}
+          onClick={() => onExport("m4a")}
+        >
+          <FileAudio size={16} />
+          <span>M4A / AAC 256k</span>
+        </button>
+
+        <button
+          type="button"
+          className="backstage-nav-item"
+          disabled={!canExport || !isVideo || !caps.ffmpegAvailable}
+          onClick={() => onExport("video_remux")}
+        >
+          <Film size={16} />
+          <span>Exportar Video</span>
+        </button>
+
+        <button
+          type="button"
+          className="backstage-nav-item"
+          onClick={() => {
+            onClose();
+            onOpenBatch();
+          }}
+        >
+          <Layers size={16} />
+          <span>Procesamiento por lotes</span>
+        </button>
 
         <div style={{ flex: 1 }} />
 
-        <SuperTip
-          title="Cerrar panel de Archivo"
-          description="Vuelve a la pestaña en la que estabas trabajando."
-          shortcut="Esc"
-          placement="top"
-          className="supertip-block"
-        >
-          <button type="button" className="backstage-nav-item" onClick={onClose}>
-            <X size={16} />
-            <span>Cerrar (Esc)</span>
-          </button>
-        </SuperTip>
+        <button type="button" className="backstage-nav-item" onClick={onToggleLang}>
+          <Globe size={16} />
+          <span>{t.languageLabel}: {lang.toUpperCase()}</span>
+        </button>
+
+        <button type="button" className="backstage-nav-item" onClick={onClose}>
+          <X size={16} />
+          <span>Cerrar (Esc)</span>
+        </button>
       </aside>
 
       <section className="backstage-content">
@@ -200,7 +228,7 @@ export function BackstageView({
               </dl>
             ) : (
               <p className="backstage-muted">
-                No hay ningún archivo abierto todavía. Usa &ldquo;Abrir archivo…&rdquo; o
+                No hay ningún archivo abierto todavía. Usa &ldquo;{t.open}…&rdquo; o
                 arrastra un audio o video a la ventana.
               </p>
             )}
@@ -213,19 +241,19 @@ export function BackstageView({
             <ul className="backstage-list">
               <li>
                 <CheckCircle2 size={14} className="rb-icon-accent" />
-                Remuestreo Blackman-sinc a 48 kHz sin pérdida
+                Remuestreo a 48 kHz + unificación inteligente a Mono
               </li>
               <li>
                 <CheckCircle2 size={14} className="rb-icon-accent" />
-                Filtro paso alto (70–90 Hz) y eliminación de DC
+                Filtro paso alto (70–90 Hz) + De-Plosive / De-Click
               </li>
               <li>
                 <CheckCircle2 size={14} className="rb-icon-accent" />
-                Supresión neuronal de ruido RNNoise + VAD
+                Supresión neuronal de ruido RNNoise + De-Reverb espectral
               </li>
               <li>
                 <CheckCircle2 size={14} className="rb-icon-accent" />
-                De-reverb espectral STFT (1024-pt Hann)
+                Vocal Rider automático + Soft-Gate VAD
               </li>
               <li>
                 <CheckCircle2 size={14} className="rb-icon-accent" />
@@ -243,52 +271,140 @@ export function BackstageView({
           </div>
         </div>
 
+        <div className="backstage-grid" style={{ marginTop: 16 }}>
+          {/* Recent files */}
+          <div className="backstage-card">
+            <h3>
+              <Clock size={15} /> {t.recentTitle}
+            </h3>
+            {recentFiles.length === 0 ? (
+              <p className="backstage-muted">{t.recentEmpty}</p>
+            ) : (
+              <div className="recent-list">
+                {recentFiles.map((rf) => (
+                  <button
+                    type="button"
+                    key={rf.path}
+                    className="recent-item"
+                    onClick={() => {
+                      onClose();
+                      onOpenRecent(rf.path);
+                    }}
+                    title={rf.path}
+                  >
+                    {rf.isVideo ? <Film size={13} /> : <FileAudio size={13} />}
+                    <span className="recent-name">{rf.fileName}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Updates + Shortcuts */}
+          <div className="backstage-card">
+            <h3>
+              <RefreshCw size={15} /> {t.updatesTitle}
+            </h3>
+            <p className="backstage-muted" style={{ marginBottom: 10 }}>
+              {updateInfo?.hasUpdate
+                ? `${t.newVersionFound} v${updateInfo.latestVersion}`
+                : updateInfo
+                  ? `${t.upToDate} (v${updateInfo.currentVersion})`
+                  : `Versión instalada: v${caps.appVersion ?? "0.1.0"}`}
+            </p>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+              <button
+                type="button"
+                className="btn"
+                onClick={onCheckUpdates}
+                disabled={checkingUpdate}
+              >
+                <RefreshCw size={13} className={checkingUpdate ? "spin" : ""} />
+                {checkingUpdate ? t.checkingUpdates : t.checkUpdates}
+              </button>
+              {updateInfo?.hasUpdate ? (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => onOpenReleaseUrl(updateInfo.releaseUrl)}
+                >
+                  <ExternalLink size={13} />
+                  {t.downloadRelease}
+                </button>
+              ) : null}
+            </div>
+
+            <h3 style={{ marginTop: 10 }}>
+              <Keyboard size={15} /> {t.shortcutsTitle}
+            </h3>
+            <div className="shortcuts-grid">
+              <span><span className="kbd">Espacio</span> Play / Pausa</span>
+              <span><span className="kbd">Tab</span> / <span className="kbd">B</span> A/B</span>
+              <span><span className="kbd">Ctrl/⌘+O</span> Abrir</span>
+              <span><span className="kbd">Ctrl/⌘+Enter</span> Mejorar</span>
+              <span><span className="kbd">Ctrl/⌘+S</span> WAV 24-bit</span>
+              <span><span className="kbd">Ctrl/⌘+R</span> Grabar</span>
+            </div>
+          </div>
+        </div>
+
         <div className="backstage-card" style={{ marginTop: 16 }}>
           <h3>Exportación rápida</h3>
           <div className="backstage-export-row">
-            <SuperTip
-              title="WAV Estudio (48 kHz / 24-bit)"
-              description="La mejor opción para editar después en Premiere, DaVinci Resolve, CapCut o Final Cut."
-              tip="No pierde nada de calidad."
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!canExport}
+              onClick={() => onExport("wav24")}
             >
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={!canExport}
-                onClick={() => onExport("wav24")}
-              >
-                <Download size={15} />
-                WAV Estudio (48 kHz / 24-bit)
-              </button>
-            </SuperTip>
-            <SuperTip
-              title="MP3 320 kbps"
-              description="Ideal para compartir rápido por WhatsApp, correo o subir directo a plataformas de podcast."
+              <Download size={15} />
+              WAV 24-bit (48 kHz)
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={!canExport}
+              onClick={() => onExport("wav16_44k")}
             >
-              <button
-                type="button"
-                className="btn"
-                disabled={!canExport || !caps.ffmpegAvailable}
-                onClick={() => onExport("mp3")}
-              >
-                <FileAudio size={15} />
-                MP3 320 kbps
-              </button>
-            </SuperTip>
-            <SuperTip
-              title="Video con Audio Mejorado"
-              description="Copia tu imagen original sin perder calidad y cambia solo la pista de audio en segundos."
+              <Download size={15} />
+              WAV 16-bit (44.1 kHz)
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={!canExport || !caps.ffmpegAvailable}
+              onClick={() => onExport("mp3")}
             >
-              <button
-                type="button"
-                className="btn"
-                disabled={!canExport || !isVideo || !caps.ffmpegAvailable}
-                onClick={() => onExport("video_remux")}
-              >
-                <Film size={15} />
-                Video con Audio Mejorado
-              </button>
-            </SuperTip>
+              <FileAudio size={15} />
+              MP3 320 kbps
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={!canExport || !caps.ffmpegAvailable}
+              onClick={() => onExport("flac")}
+            >
+              <FileAudio size={15} />
+              FLAC
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={!canExport || !caps.ffmpegAvailable}
+              onClick={() => onExport("m4a")}
+            >
+              <FileAudio size={15} />
+              M4A / AAC
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={!canExport || !isVideo || !caps.ffmpegAvailable}
+              onClick={() => onExport("video_remux")}
+            >
+              <Film size={15} />
+              Video + Audio
+            </button>
           </div>
         </div>
       </section>

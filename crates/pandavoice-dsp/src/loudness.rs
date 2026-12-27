@@ -2,6 +2,131 @@ use ebur128::{EbuR128, Mode};
 use serde::{Deserialize, Serialize};
 
 use crate::dsp::{db_to_lin, lin_to_db};
+use crate::presets::StudioPreset;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioDiagnosis {
+    pub quality_score: u8,
+    pub estimated_snr_db: f32,
+    pub single_channel_mic: bool,
+    pub active_channel: Option<String>,
+    pub has_clipping: bool,
+    pub suggested_preset: StudioPreset,
+    pub issues: Vec<String>,
+}
+
+/// Analyzes audio characteristics (noise floor, SNR, clipping, single-channel mic, dynamics)
+/// and returns a 0..=100 quality score plus machine-readable issue codes and preset suggestion.
+pub fn diagnose_audio(channels: &[Vec<f32>], sample_rate: u32, stats: &AudioStats) -> AudioDiagnosis {
+    let num_ch = channels.len();
+    let len = channels.first().map(|c| c.len()).unwrap_or(0);
+    if num_ch == 0 || len == 0 || sample_rate == 0 {
+        return AudioDiagnosis {
+            quality_score: 50,
+            estimated_snr_db: 0.0,
+            single_channel_mic: false,
+            active_channel: None,
+            has_clipping: false,
+            suggested_preset: StudioPreset::PodcastWarm,
+            issues: Vec::new(),
+        };
+    }
+
+    // Detect single-channel mic recorded into a stereo track.
+    let mut single_channel_mic = false;
+    let mut active_channel = None;
+    if num_ch >= 2 {
+        let ch_len = channels[0].len().min(channels[1].len()).max(1);
+        let rms_of = |c: &[f32]| -> f32 {
+            let sum: f64 = c.iter().take(ch_len).map(|&s| (s as f64) * (s as f64)).sum();
+            (sum / ch_len as f64).sqrt() as f32
+        };
+        let l_db = lin_to_db(rms_of(&channels[0]));
+        let r_db = lin_to_db(rms_of(&channels[1]));
+        if l_db - r_db > 18.0 && l_db > -55.0 {
+            single_channel_mic = true;
+            active_channel = Some("L".to_string());
+        } else if r_db - l_db > 18.0 && r_db > -55.0 {
+            single_channel_mic = true;
+            active_channel = Some("R".to_string());
+        }
+    }
+
+    // Estimate noise floor (p15) and speech level (p85) using 20 ms blocks.
+    let block = ((0.020 * sample_rate as f32).round() as usize).max(64);
+    let mut block_dbs: Vec<f32> = Vec::with_capacity(len / block + 1);
+    let mut pos = 0usize;
+    while pos < len {
+        let end = (pos + block).min(len);
+        let mut sq_sum = 0.0f64;
+        let count = ((end - pos) * num_ch).max(1) as f64;
+        for ch in channels {
+            for &s in &ch[pos..end] {
+                let v = if s.is_finite() { s } else { 0.0 };
+                sq_sum += (v as f64) * (v as f64);
+            }
+        }
+        let db = lin_to_db((sq_sum / count).sqrt() as f32);
+        block_dbs.push(db);
+        pos = end;
+    }
+
+    let estimated_snr_db = if block_dbs.len() >= 4 {
+        block_dbs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        let p15 = block_dbs[(block_dbs.len() * 15) / 100];
+        let p85 = block_dbs[((block_dbs.len() * 85) / 100).min(block_dbs.len() - 1)];
+        (p85 - p15).clamp(0.0, 90.0)
+    } else {
+        35.0
+    };
+
+    let has_clipping = stats.true_peak_dbtp > -0.3;
+    let mut issues: Vec<String> = Vec::new();
+    let mut score: i32 = 95;
+
+    if single_channel_mic {
+        issues.push("single_channel_mic".into());
+        score -= 22;
+    }
+    if estimated_snr_db < 26.0 {
+        issues.push("high_noise".into());
+        let penalty = if estimated_snr_db < 14.0 { 28 } else { 16 };
+        score -= penalty;
+    }
+    if stats.integrated_lufs > -60.0 && stats.integrated_lufs < -21.0 {
+        issues.push("low_volume".into());
+        score -= 14;
+    }
+    if has_clipping {
+        issues.push("clipping".into());
+        score -= 18;
+    }
+    if stats.loudness_range_lu > 12.0 {
+        issues.push("wide_dynamics".into());
+        score -= 10;
+    }
+
+    let suggested_preset = if estimated_snr_db < 20.0 {
+        StudioPreset::YoutubeCrisp
+    } else if stats.loudness_range_lu > 12.0 || (stats.integrated_lufs > -60.0 && stats.integrated_lufs < -22.0) {
+        StudioPreset::PodcastWarm
+    } else if estimated_snr_db >= 42.0 && !has_clipping {
+        StudioPreset::NaturalClean
+    } else {
+        StudioPreset::PodcastWarm
+    };
+
+    AudioDiagnosis {
+        quality_score: score.clamp(15, 99) as u8,
+        estimated_snr_db,
+        single_channel_mic,
+        active_channel,
+        has_clipping,
+        suggested_preset,
+        issues,
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

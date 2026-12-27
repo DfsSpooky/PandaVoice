@@ -38,6 +38,11 @@ const TARGETS = {
     fileName: "ffmpeg-x86_64-pc-windows-msvc.exe",
     executable: false,
   },
+  "x86_64-unknown-linux-gnu": {
+    url: `${BASE_URL}/ffmpeg-linux-x64.gz`,
+    fileName: "ffmpeg-x86_64-unknown-linux-gnu",
+    executable: true,
+  },
 };
 
 function printHelp() {
@@ -47,9 +52,10 @@ Descarga el binario estático de FFmpeg (${RELEASE_TAG}) para empaquetarlo como
 sidecar de Tauri v2 en src-tauri/binaries/.
 
 Targets soportados:
-  - aarch64-apple-darwin   (macOS Apple Silicon M1-M4)
-  - x86_64-apple-darwin    (macOS Intel)
-  - x86_64-pc-windows-msvc (Windows 64-bit)
+  - aarch64-apple-darwin     (macOS Apple Silicon M1-M4)
+  - x86_64-apple-darwin      (macOS Intel)
+  - x86_64-pc-windows-msvc   (Windows 64-bit)
+  - x86_64-unknown-linux-gnu (Linux 64-bit)
 
 Si se omite --target, se detecta automáticamente según el sistema actual.
 `);
@@ -61,6 +67,9 @@ function detectHostTarget() {
   }
   if (process.platform === "win32" && process.arch === "x64") {
     return "x86_64-pc-windows-msvc";
+  }
+  if (process.platform === "linux" && process.arch === "x64") {
+    return "x86_64-unknown-linux-gnu";
   }
   throw new Error(
     `Plataforma no soportada para descarga automática: ${process.platform} (${process.arch}). Usa --target con uno de: ${Object.keys(TARGETS).join(", ")}.`

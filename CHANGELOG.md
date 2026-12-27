@@ -5,6 +5,17 @@ Todas las versiones de **PandaVoice Studio** siguen versionado semántico (`MAYO
 - **MENOR** (`0.1.0 → 0.2.0`): nuevas funciones compatibles con lo anterior.
 - **MAYOR** (`0.1.0 → 1.0.0`): primer lanzamiento estable o cambios grandes.
 
+## [Unreleased]
+
+### Agregado
+- **Motor DSP ampliado (`pandavoice-dsp`):** unificación inteligente a **Mono** (repara micrófonos en un solo canal), **De-Plosive / De-Click**, **Vocal Rider** automático, **diagnóstico inteligente** (calidad, SNR, clipping, preset sugerido) y **previsualización rápida por tramo**.
+- **Nuevos formatos de exportación:** `WAV 16-bit (44.1 kHz)`, `FLAC` y `M4A / AAC 256 kbps` (además de `WAV 24-bit`, `MP3 320k` y remux de video).
+- **Grabador de micrófono integrado** con medidor VU en tiempo real (`Ctrl/⌘ + R`).
+- **Presets personalizados** (guardar, eliminar, importar y exportar `.json`).
+- **Carpeta Vigilada (*Watch Folder*)** para procesar automáticamente archivos nuevos en segundo plano.
+- **Archivos recientes**, botón **Mostrar en carpeta**, **atajos de estudio** (`Espacio`, `Tab`/`B`, `Ctrl/⌘+O/Enter/S/R`), selector de idioma **ES / EN** y **verificador de actualizaciones** desde GitHub Releases.
+- **Asociación de archivos («Abrir con PandaVoice»)** y soporte completo de **CI / Releases para Linux** (`.AppImage` / `.deb`) con FFmpeg empaquetado.
+
 ## [v0.1.0] - 2026-12-26
 
 ### Agregado
